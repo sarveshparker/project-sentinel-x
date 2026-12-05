@@ -18,7 +18,7 @@ export default function RecoveryPage() {
   return (
     <>
       <PageHeader
-        n={5} title="Recovery Center"
+        n={5} title="Recovery Centre"
         subtitle="Human-approved, allowlisted, verified recovery. The AI recommends; an operator approves; the local agent executes; Sentinel verifies."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
@@ -30,7 +30,7 @@ export default function RecoveryPage() {
         </IncidentPicker>
       </Suspense>
 
-      <div className="mt-12 grid gap-x-10 gap-y-12 xl:grid-cols-2">
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Card title="Executed operations" icon={ScrollText}>
           {!ops.data?.operations.length ? <Empty title="No operations yet" /> : (
             <ul className="divide-y divide-line">
@@ -41,7 +41,7 @@ export default function RecoveryPage() {
                     {ACTION_LABEL[o.action] ?? o.action}
                     {o.action === "inject_failure" && <span className="text-muted"> ({String(o.params.scenario)})</span>}
                     {o.incident_id && (
-                      <Link href={`/incidents/${o.incident_id}`} className="ml-2 font-mono text-xs text-accent hover:underline">
+                      <Link href={`/incidents/${o.incident_id}`} className="ml-2 font-mono text-xs font-semibold text-accent hover:underline">
                         INC-{String(o.incident_id).padStart(4, "0")}
                       </Link>
                     )}

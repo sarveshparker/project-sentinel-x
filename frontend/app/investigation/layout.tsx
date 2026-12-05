@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "AI Investigation",
   description: "Evidence-based root-cause analysis with cited metrics and logs.",
   alternates: { canonical: "/investigation" },
-  openGraph: { title: "AI Investigation · Sentinel X", url: "/investigation" },
+  openGraph: { title: "AI Investigation · SentinelArena", url: "/investigation" },
 };
 
 export default function Layout({ children }: LayoutProps<"/investigation">) {

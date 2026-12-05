@@ -1,3 +1,5 @@
+import type { Scenario } from "./types";
+
 export const pct = (v: number | null | undefined, digits = 1) => (v == null ? "—" : `${v.toFixed(digits)}%`);
 export const ratio = (v: number | null | undefined, digits = 1) => (v == null ? "—" : `${(v * 100).toFixed(digits)}%`);
 export const ms = (v: number | null | undefined) =>
@@ -40,10 +42,35 @@ export const ACTION_LABEL: Record<string, string> = {
   inject_failure: "Inject controlled failure",
 };
 
-export const SCENARIOS: { id: string; label: string; detail: string }[] = [
-  { id: "cpu_hog", label: "CPU exhaustion", detail: "Runaway batch job saturates CPU; API latency rises" },
-  { id: "memory_leak", label: "Memory leak", detail: "Unbounded cache grows toward the memory limit" },
-  { id: "error_storm", label: "Upstream failures", detail: "Payment dependency times out; HTTP 5xx spike" },
-  { id: "crash", label: "Process crash", detail: "Worker crashes; service stops answering" },
-  { id: "bad_config", label: "Bad config push", detail: "Persisted invalid config; restart alone won't fix it" },
+export interface ScenarioInfo {
+  id: Scenario;
+  label: string;
+  detail: string;
+  /** what Sentinel is expected to detect, shown before the operator injects the fault */
+  expect: string;
+  /** the four blueprint simulations come first; the others are advanced stories */
+  core: boolean;
+  /** stops the service outright: the Lab asks for an explicit confirmation */
+  disruptive?: boolean;
+}
+
+export const SCENARIOS: ScenarioInfo[] = [
+  { id: "cpu_hog", label: "Inject CPU load", core: true,
+    detail: "A runaway batch job starts 4 busy workers inside the test app.",
+    expect: "CPU over threshold within ~6–10 s, then p95 latency rises." },
+  { id: "memory_leak", label: "Inject memory pressure", core: true,
+    detail: "A session cache with no eviction grows towards the memory budget.",
+    expect: "Memory climbs steadily; the app's own health check reports cache pressure." },
+  { id: "latency_spike", label: "Introduce API latency", core: true,
+    detail: "Leaked DB connections exhaust the pool; every order waits 0.6–1.1 s.",
+    expect: "p95 latency over threshold while CPU and memory stay normal." },
+  { id: "crash", label: "Stop test application", core: true, disruptive: true,
+    detail: "The worker process exits. The service stops answering entirely.",
+    expect: "Health checks fail and availability drops to 0%; critical incident." },
+  { id: "error_storm", label: "Upstream failures", core: false,
+    detail: "The payments dependency times out; about half of orders return HTTP 5xx.",
+    expect: "Error rate over threshold, with upstream timeouts in the logs." },
+  { id: "bad_config", label: "Bad config push", core: false,
+    detail: "An invalid config is persisted to disk, so a restart alone will not fix it.",
+    expect: "5xx errors; a plain restart fails verification and Sentinel escalates to rollback." },
 ];

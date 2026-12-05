@@ -31,7 +31,7 @@ export function IncidentHeader({ inc }: { inc: IncidentDetail }) {
         <div className="mono-label flex items-center gap-2 text-muted">
           {inc.code} · {inc.service} · detected {stamp(inc.detected_at)}
         </div>
-        <h1 className="mt-2 text-3xl font-medium leading-[0.98] tracking-[-0.035em] md:text-5xl">{inc.title}</h1>
+        <h1 className="mt-2 text-3xl font-extrabold leading-[1.05] tracking-[-0.03em] md:text-[44px]">{inc.title}</h1>
       </div>
       <div className="flex items-center gap-2">
         <SeverityBadge severity={inc.severity} />
@@ -79,22 +79,25 @@ export function DiagnosisPanel({ inc }: { inc: IncidentDetail }) {
     <Card title="AI diagnosis" icon={Bot} action={<EngineBadge engine={d.engine} reason={d.fallback_reason} />}>
       <div className="space-y-4">
         {d.engine === "rule-based" && d.fallback_reason && (
-          <p className="rounded-lg border border-warn/25 bg-warn/5 px-3 py-2 text-xs text-warn">
+          <p className="rounded-md border border-marigold/60 bg-marigold/15 px-3 py-2 text-xs text-ink">
             Deterministic rule-based diagnosis. The AI provider was unavailable: {d.fallback_reason}
           </p>
         )}
         <div>
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Summary</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wide text-muted">Summary</h3>
           <p className="mt-1 text-sm text-ink-2">{d.summary}</p>
         </div>
-        <div className="rounded-lg border border-accent/25 bg-accent/5 p-3">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-accent">Probable root cause</h3>
-          <p className="mt-1 text-[15px] font-medium leading-snug text-ink">{d.probable_root_cause}</p>
+        <div className="rounded-md border border-line border-l-4 border-l-marigold bg-panel-2 p-3.5">
+          <h3 className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wide text-warn">
+            Probable root cause
+            <span className="rounded-full border border-marigold/70 bg-marigold/20 px-2 py-px text-[10px] text-ink">hypothesis · not confirmed</span>
+          </h3>
+          <p className="mt-1.5 font-[family-name:var(--font-heading)] text-[16px] font-semibold leading-snug text-ink">{d.probable_root_cause}</p>
           <p className="mt-1 font-mono text-xs text-muted">category: {d.root_cause_category}</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">Confidence (after guardrails)</h3>
+            <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted">Confidence (after guardrails)</h3>
             <ConfidenceBar value={ev?.adjusted_confidence ?? d.confidence} />
           </div>
           <dl>
@@ -105,7 +108,7 @@ export function DiagnosisPanel({ inc }: { inc: IncidentDetail }) {
           </dl>
         </div>
         <div>
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Supporting evidence (cited)</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wide text-muted">Supporting evidence (cited)</h3>
           <ul className="mt-2 space-y-1.5">
             {d.evidence.map((e, i) => (
               <li key={i} className="flex gap-2 text-sm">
@@ -116,12 +119,12 @@ export function DiagnosisPanel({ inc }: { inc: IncidentDetail }) {
           </ul>
         </div>
         <div>
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Why this action</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wide text-muted">Why this action</h3>
           <p className="mt-1 text-sm text-ink-2">{d.action_rationale}</p>
         </div>
         {d.uncertainty_notes && (
           <div>
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Uncertainty</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-muted">Uncertainty</h3>
             <p className="mt-1 text-sm text-ink-2">{d.uncertainty_notes}</p>
           </div>
         )}
@@ -239,11 +242,14 @@ export function RecoveryPanel({ inc, onChange }: { inc: IncidentDetail; onChange
   const [busy, setBusy] = useState<"approve" | "reject" | "investigate" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [login, setLogin] = useState(false);
+  // Recovery restarts a real container, so approval is a two-step action: Approve → Confirm & execute.
+  const [confirming, setConfirming] = useState(false);
   const canAct = ["awaiting_approval", "recovery_failed", "rejected"].includes(inc.status);
   const last = inc.operations.at(-1);
 
   async function run(kind: "approve" | "reject" | "investigate") {
     if (!op) return setLogin(true);
+    setConfirming(false);
     setBusy(kind);
     setErr(null);
     try {
@@ -271,15 +277,15 @@ export function RecoveryPanel({ inc, onChange }: { inc: IncidentDetail; onChange
       ) : (
         <div className="space-y-4">
           {options.length === 0 ? (
-            <p className="rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm text-ink-2">
+            <p className="rounded-md border border-line bg-panel-2 px-3 py-2 text-sm text-ink-2">
               No automated action is justified ({ACTION_LABEL[d.recommended_action]}). Escalate to an engineer, or re-run the investigation.
             </p>
           ) : (
             <fieldset disabled={!canAct} className="space-y-2">
-              <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Proposed operation</legend>
+              <legend className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Proposed operation</legend>
               {options.map((a) => (
                 <label key={a} className={cx("flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5",
-                  action === a ? "border-accent/60 bg-accent/5" : "border-line hover:border-line-strong")}>
+                  action === a ? "border-accent bg-accent/5" : "border-line bg-panel hover:border-line-strong")}>
                   <input type="radio" name={`act-${inc.id}`} className="mt-1 accent-accent" checked={action === a} onChange={() => setChoice(a)} />
                   <span className="flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
@@ -300,13 +306,30 @@ export function RecoveryPanel({ inc, onChange }: { inc: IncidentDetail; onChange
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="Comment for the audit log (optional for approve, used as reason for reject)"
-                className="w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
+                className="w-full rounded-md border border-line-strong bg-panel px-3 py-2 text-sm outline-none focus:border-accent"
                 maxLength={400}
               />
-              <div className="flex flex-wrap gap-2">
-                {options.length > 0 && (
-                  <Button variant="success" busy={busy === "approve"} disabled={!!busy} onClick={() => run("approve")}>
-                    <ShieldCheck className="size-4" aria-hidden /> Approve recovery
+              {confirming && action && (
+                <div role="alertdialog" aria-labelledby={`confirm-${inc.id}`} className="rounded-md border border-line border-l-4 border-l-marigold bg-marigold/10 p-3.5">
+                  <p id={`confirm-${inc.id}`} className="text-sm font-bold text-ink">
+                    Confirm: {ACTION_LABEL[action]} on <span className="font-mono">sentinel-demo-app</span>?
+                  </p>
+                  <p className="mt-1 text-xs text-ink-2">
+                    The test service is unavailable for about 2–5 s while it restarts. Only this allowlisted action runs, it is
+                    recorded in the audit log under your name, and Sentinel verifies the result with fresh measurements.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="recovery" busy={busy === "approve"} disabled={!!busy} onClick={() => run("approve")}>
+                      <ShieldCheck aria-hidden /> Confirm &amp; execute recovery
+                    </Button>
+                    <Button variant="secondary" disabled={!!busy} onClick={() => setConfirming(false)}>Cancel</Button>
+                  </div>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {options.length > 0 && !confirming && (
+                  <Button variant="recovery" busy={busy === "approve"} disabled={!!busy} onClick={() => (op ? setConfirming(true) : setLogin(true))}>
+                    <ShieldCheck aria-hidden /> Approve recovery
                   </Button>
                 )}
                 <Button variant="danger" busy={busy === "reject"} disabled={!!busy || inc.status === "rejected"} onClick={() => run("reject")}>
@@ -321,7 +344,7 @@ export function RecoveryPanel({ inc, onChange }: { inc: IncidentDetail; onChange
           )}
           {err && <ErrorNote>{err}</ErrorNote>}
           {last && (
-            <div className="rounded-lg border border-line bg-panel-2/50 p-3 text-sm">
+            <div className="rounded-md border border-line bg-panel-2 p-3.5 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">Operation #{last.id}: {ACTION_LABEL[last.action] ?? last.action}</span>
                 <OpStatus status={last.status} />
@@ -383,7 +406,7 @@ export function VerificationPanel({ inc }: { inc: IncidentDetail }) {
             ))}
           </ul>
           <div>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Before vs after (real measurements)</h3>
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Before vs after (real measurements)</h3>
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted">
                 <tr><th className="py-1 font-medium">Metric</th><th className="py-1 font-medium">Before recovery</th><th className="py-1 font-medium">After recovery</th></tr>

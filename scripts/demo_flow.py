@@ -46,7 +46,7 @@ def approve_and_recover(iid, action):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("scenario", choices=["cpu_hog", "memory_leak", "error_storm", "crash", "bad_config"])
+    ap.add_argument("scenario", choices=["cpu_hog", "memory_leak", "latency_spike", "error_storm", "crash", "bad_config"])
     ap.add_argument("--first-action", help="override the first approved action (to demo a failed recovery)")
     a = ap.parse_args()
 

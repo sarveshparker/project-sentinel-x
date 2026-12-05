@@ -37,6 +37,12 @@ CASES = {
     "memory_reported_by_app_health_only": dict(
         bad=sample(health="degraded", health_detail=["session cache at 86% of memory budget"]),
         category="memory_exhaustion", action="restart_container", max_conf=0.6),
+    "latency_spike_pool_exhausted": dict(
+        bad=sample(latency_p95_ms=950.0, health="degraded", health_detail=["request latency p95 950 ms exceeds SLO 200 ms"],
+                   logs=L("2026-12-05T10:00:00 INFO shopfront-api: db: reconciliation job opened 10 long-lived transactions",
+                          "2026-12-05T10:00:02 WARNING shopfront-api: db: connection pool exhausted (10/10 in use, 0 idle); "
+                          "waited 830 ms for a connection")),
+        category="latency_degradation", action="restart_container", min_conf=0.6),
     "bad_config": dict(
         bad=sample(error_rate=0.35, health="degraded", health_detail=["runtime config invalid"],
                    logs=L("2026-12-05T10:00:00 ERROR shopfront-api: config: invalid PAYMENTS_PROVIDER_URL")),

@@ -1,6 +1,7 @@
-# PROJECT SENTINEL X
+# PROJECT SENTINEL X · SentinelArena
 
-**Autonomous AI Site Reliability Engineer**. *Don't just monitor systems. Make them resilient.*
+**Detect. Understand. Recover. Verify.** An operations platform that doesn't just watch infrastructure: it
+understands failures, takes authorized action and proves recovery.
 
 Built for TRIVORA 2026 (Project Sentinel challenge). Sentinel X watches a running application, detects abnormal
 behaviour, investigates it with Gemini using real metrics and logs, explains the root cause with cited evidence,
@@ -22,8 +23,8 @@ DETECT → INVESTIGATE → DIAGNOSE → RECOMMEND → APPROVE → EXECUTE → VE
 | Fallback | A deterministic rule-based diagnosis, clearly labelled `rule-based`, takes over when Gemini is unavailable |
 | Safe recovery | Human approval (single-use, 10-minute TTL), server-side operator auth, allowlisted actions, a fixed container identity, execution timeouts, and an audit log |
 | Verification | 5 consecutive healthy samples after the restart, a fresh-process check, and real before/after metrics. Failures are reported honestly and re-investigated |
-| Command center | 7 pages: Command Center, Services, Incidents (+detail), AI Investigation, Recovery Center, Incident History, Settings |
-| Demo scenarios | CPU exhaustion, memory leak, upstream errors, process crash, bad config push (restart alone fails, so rollback is needed) |
+| SentinelArena UI | 8 sections on a navigation rail: Command Centre, Live Monitoring, Incidents (+detail), AI Investigation, Recovery Centre, Failure Injection Lab, Incident History, Settings. Parchment/emerald/marigold design; crimson only for critical states, with a site-wide critical-incident banner. Recovery needs a second confirmation |
+| Failure Injection Lab | Inject CPU load, memory pressure, API latency (exhausted DB connection pool), stop the test application, plus upstream failures and a bad config push (restart alone fails, so rollback is needed) |
 
 ## Tech stack
 
@@ -110,10 +111,10 @@ Every screen labels which executor is in use. Everything else works the same.
 
 1. Open the dashboard. The banner reads **All systems operational**, and the charts show a healthy baseline. Wait about 60 s after starting so the statistical baseline can learn.
 2. Click **Operator sign-in**, then enter your name and `OPERATOR_API_KEY`.
-3. In **Demo control: simulate failure**, pick **CPU exhaustion** and click **Simulate failure**.
+3. Open the **Failure Injection Lab**, click **Inject CPU load**, then **Confirm injection**.
 4. Within about 6–10 s, CPU reaches 100%, p95 latency climbs, and an incident opens (**Awaiting approval**).
 5. Open the incident. Show the **root cause**, the **cited evidence** (real metrics and log lines), the **confidence**, and the **AI output evaluation**.
-6. Click **Approve recovery**. The agent restarts *only* `sentinel-demo-app`.
+6. In the **Recovery Centre**, click **Approve recovery**, then **Confirm & execute recovery**. The agent restarts *only* `sentinel-demo-app`.
 7. Watch **Verify**: 5 healthy samples later the incident becomes **Recovered**, with real before/after metrics and a fresh PID.
 
 Bonus, the failed-recovery story: inject **Bad config push**, then approve **Restart demo container** (the
@@ -124,6 +125,7 @@ Headless check of all scenarios:
 
 ```bash
 .venv/bin/python scripts/demo_flow.py cpu_hog
+.venv/bin/python scripts/demo_flow.py latency_spike
 .venv/bin/python scripts/demo_flow.py bad_config --first-action restart_container
 ```
 
@@ -143,7 +145,7 @@ The cloud backend never touches Docker. The agent connects outbound and runs onl
 ## Testing
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -q        # 29 tests: detection, auth, approval, recovery, verification, AI guardrails, agent allowlist
+cd backend && ../.venv/bin/python -m pytest -q        # detection, auth, approval, recovery, verification, AI guardrails, known-root-cause evaluation, agent allowlist
 cd frontend && npx eslint . && npx tsc --noEmit && npm run build
 ```
 
@@ -152,7 +154,8 @@ Details: [docs/TESTING.md](docs/TESTING.md). API reference: [docs/API.md](docs/A
 ## Disclosure of third-party components
 
 FastAPI, Uvicorn, Pydantic, SQLAlchemy, httpx, psutil, prometheus-client, python-dotenv, Docker SDK for Python,
-Prometheus, Next.js, React, Tailwind CSS, Recharts, Lucide icons, Geist font, and the Google Gemini API.
+Prometheus, Next.js, React, Tailwind CSS, Recharts, Lucide icons, the Manrope, Inter, Space Grotesk and JetBrains Mono
+fonts, and the Google Gemini API.
 Built with the help of AI coding tools (Claude Code), as the event rules permit.
 
 ## Honest limitations

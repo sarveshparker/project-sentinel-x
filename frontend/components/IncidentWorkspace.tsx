@@ -31,14 +31,14 @@ export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "f
   const i = inc.data;
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-6">
       <IncidentHeader inc={i} />
-      <Card><div className="p-4"><Lifecycle inc={i} /></div></Card>
+      <Card><Lifecycle inc={i} /></Card>
 
       {view !== "recovery" && (
-        <div className="grid gap-x-10 gap-y-12 xl:grid-cols-[1fr_380px]">
+        <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
           <DiagnosisPanel inc={i} />
-          <div className="space-y-12">
+          <div className="space-y-6">
             <EvaluationPanel inc={i} />
             {view === "full" && <RecoveryPanel inc={i} onChange={refresh} />}
             <DiagnosisHistory inc={i} />
@@ -47,7 +47,7 @@ export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "f
       )}
 
       {view === "recovery" && (
-        <div className="grid gap-x-10 gap-y-12 xl:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           <RecoveryPanel inc={i} onChange={refresh} />
           <DiagnosisPanel inc={i} />
         </div>

@@ -51,7 +51,7 @@ MEMORY_BUDGET_MB = 512
 # ---- hard safety limits (deliberately NOT configurable from the network or env)
 DEMO_CONTAINER = "sentinel-demo-app"
 ALLOWED_ACTIONS = frozenset({"restart_container", "rollback_config", "inject_failure"})
-ALLOWED_SCENARIOS = frozenset({"cpu_hog", "memory_leak", "error_storm", "crash", "bad_config"})
+ALLOWED_SCENARIOS = frozenset({"cpu_hog", "memory_leak", "latency_spike", "error_storm", "crash", "bad_config"})
 MAX_JOB_SECONDS = 40
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s agent: %(message)s")

@@ -15,7 +15,7 @@ export type IncidentStatus =
   | "rejected"
   | "auto_resolved";
 export type Action = "restart_container" | "rollback_config" | "monitor_only" | "manual_investigation";
-export type Scenario = "cpu_hog" | "memory_leak" | "error_storm" | "crash" | "bad_config";
+export type Scenario = "cpu_hog" | "memory_leak" | "latency_spike" | "error_storm" | "crash" | "bad_config";
 
 export interface Sample {
   service: string;

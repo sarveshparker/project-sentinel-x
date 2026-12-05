@@ -34,6 +34,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // The Services page was merged into Live Monitoring.
+  async redirects() {
+    return [{ source: "/services", destination: "/monitoring", permanent: true }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

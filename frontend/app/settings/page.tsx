@@ -56,7 +56,7 @@ export default function SettingsPage() {
   const s = settings.data;
   return (
     <>
-      <PageHeader n={7} title="Settings" subtitle="Monitoring configuration, anomaly thresholds, and the state of every integration" />
+      <PageHeader n={8} title="Settings" subtitle="Monitoring configuration, anomaly thresholds, and the state of every integration" />
       <div className="grid gap-x-10 gap-y-12 xl:grid-cols-[1fr_420px]">
         <Card title="Anomaly thresholds" icon={Gauge}>
           <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
@@ -65,7 +65,7 @@ export default function SettingsPage() {
                 <span className="text-sm text-ink-2">{f.label}</span>
                 <input type="number" step={f.step} value={form[f.key] ?? ""} required
                   onChange={(e) => setEdits({ ...edits, [f.key]: e.target.value === "" ? undefined : Number(e.target.value) })}
-                  className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 font-mono text-sm outline-none focus:border-ink" />
+                  className="mt-1 w-full rounded-md border border-line-strong bg-panel px-3 py-2 font-mono text-sm outline-none focus:border-accent" />
                 <span className="mt-0.5 block text-xs text-muted">{f.hint}</span>
               </label>
             ))}

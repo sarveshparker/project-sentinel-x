@@ -12,7 +12,8 @@ CONTROLLED FAILURE INJECTION (demo only)
   POST /admin/rollback                       — removes a persisted bad config
 
 Scenarios are written to look like real production failures in the logs
-(a runaway batch job, a leaking cache, an upstream outage, a crash, a bad config push).
+(a runaway batch job, a leaking cache, a saturated DB connection pool, an upstream outage, a crash,
+a bad config push).
 All fault state lives IN MEMORY except `bad_config`, which is persisted to the data
 directory on purpose: a restart does NOT fix it, so the recovery engine must detect the
 failed recovery and escalate to the `rollback_config` action.
@@ -77,6 +78,7 @@ class State:
         self.batch_stop = threading.Event()
         self.cache: list[bytearray] = []
         self.upstream_failure_rate = 0.0
+        self.db_pool_stuck = False  # latency_spike: leaked DB connections, every order waits for one
         self.recent: deque[tuple[float, float, int]] = deque(maxlen=400)  # (ts, seconds, status)
         self.lag = 0.0
         self.total = 0
@@ -196,6 +198,11 @@ def create_order():
     if state.upstream_failure_rate and random.random() < state.upstream_failure_rate:
         log.error("payments: upstream timeout after 2000 ms calling payments.internal/v1/charge")
         raise HTTPException(500, "upstream payment timeout")
+    if state.db_pool_stuck:
+        wait = random.uniform(0.6, 1.1)
+        warn_every("pool", 4, "db: connection pool exhausted (10/10 in use, 0 idle); waited %.0f ms for a connection",
+                   wait * 1000)
+        time.sleep(wait)  # blocks this worker only: latency rises, CPU stays low
     ref = price_order(random.randint(0, 10**9))
     return {"order_id": ref, "status": "confirmed"}
 
@@ -259,7 +266,7 @@ def metrics():
 
 
 # ---------------------------------------------------------------- controlled failure injection
-SCENARIOS = ("cpu_hog", "memory_leak", "error_storm", "crash", "bad_config")
+SCENARIOS = ("cpu_hog", "memory_leak", "latency_spike", "error_storm", "crash", "bad_config")
 
 
 class FaultRequest(BaseModel):
@@ -311,6 +318,9 @@ def inject_fault(req: FaultRequest, x_chaos_token: str | None = Header(default=N
     elif s == "memory_leak":
         log.info("cache: enabling per-session response cache (eviction policy: none)")
         threading.Thread(target=_leak_cache, daemon=True, name="cache-filler").start()
+    elif s == "latency_spike":
+        log.info("db: reconciliation job opened 10 long-lived transactions (connections not returned to pool)")
+        state.db_pool_stuck = True
     elif s == "error_storm":
         log.warning("payments: upstream latency rising on payments.internal")
         state.upstream_failure_rate = 0.55

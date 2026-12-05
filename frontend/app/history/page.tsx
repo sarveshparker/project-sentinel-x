@@ -22,9 +22,9 @@ export default function HistoryPage() {
 
   return (
     <>
-      <PageHeader n={6} title="Incident History" subtitle="The operational knowledge base. Past diagnoses and outcomes are fed back into new investigations." />
+      <PageHeader n={7} title="Incident History" subtitle="The operational knowledge base. Past diagnoses and outcomes are fed back into new investigations." />
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
-      <div className="mb-12 grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Total incidents" value={everything.length} />
         <Stat label="Recovered (verified)" value={recovered.length} tone="ok" />
         <Stat label="Failed recovery attempts" value={failedAttempts} tone={failedAttempts ? "warn" : "idle"} />
@@ -36,7 +36,7 @@ export default function HistoryPage() {
             {list.map((i) => (
               <li key={i.id}>
                 <button onClick={() => setOpen(open === i.id ? null : i.id)} aria-expanded={open === i.id}
-                  className="flex w-full flex-wrap items-center gap-3 py-3 text-left hover:bg-panel-2/40">
+                  className="flex w-full flex-wrap items-center gap-3 py-3 text-left hover:bg-panel-2">
                   <ChevronDown className={cx("size-4 text-muted transition-transform", open === i.id && "rotate-180")} aria-hidden />
                   <span className="font-mono text-xs text-accent">{i.code}</span>
                   <span className="min-w-48 flex-1 text-sm font-medium">{i.title}</span>
@@ -66,7 +66,7 @@ function HistoryDetail({ id }: { id: number }) {
         <div>
           <h3 className="text-xs uppercase tracking-wide text-muted">Diagnoses</h3>
           {d.diagnoses.map((g) => (
-            <div key={g.id} className="mt-2 rounded-lg border border-line p-2.5">
+            <div key={g.id} className="mt-2 rounded-md border border-line bg-panel-2 p-2.5">
               <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs text-muted">run #{g.run}</span><EngineBadge engine={g.engine} reason={g.fallback_reason} /></div>
               <p className="mt-1 text-ink-2">{g.probable_root_cause}</p>
               <p className="mt-1 text-xs text-muted">→ {ACTION_LABEL[g.recommended_action]} · confidence {Math.round(g.evaluation.adjusted_confidence * 100)}%</p>

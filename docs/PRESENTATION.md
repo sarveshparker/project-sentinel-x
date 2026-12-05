@@ -1,7 +1,7 @@
 # 5-minute presentation
 
 **Setup, 5 min before:** Docker + agent running, Vercel dashboard open and warmed up (Render cold start), operator
-signed in, Command Center on screen, healthy for > 60 s. A backup screen recording is ready on the desktop.
+signed in, SentinelArena Command Centre on screen, healthy for > 60 s. A backup screen recording is ready on the desktop.
 
 ## 0:00–0:40 · Problem
 - "At 2 a.m. your API slows down. Monitoring sends an alert, and then a human does everything else:
@@ -14,12 +14,12 @@ signed in, Command Center on screen, healthy for > 60 s. A backup screen recordi
 - "The AI reasons, a human approves, a locked-down agent acts, and Sentinel proves the fix worked."
 
 ## 1:20–3:40 · Live demo
-1. *Healthy* (10 s): green banner, real CPU/latency charts, 4 services on the Services page.
-2. *Inject* (15 s): Simulate failure → **CPU exhaustion**. "A runaway batch job, the kind of thing that really happens."
+1. *Healthy* (10 s): "All systems operational" on the Command Centre, then the real charts, container status and logs on **Live Monitoring**.
+2. *Inject* (15 s): **Failure Injection Lab** → **Inject CPU load** → Confirm. "A runaway batch job, the kind of thing that really happens."
 3. *Detect* (15 s): CPU hits 100%, p95 goes from ~11 ms to 500+ ms, and an incident opens in ~6 s. "Three consecutive samples, so it's not noise."
 4. *Investigate* (40 s): open the incident. Read the root cause. Point at **cited evidence**: a real metric and a real
    log line. Show the **AI output evaluation**: grounding 100%, action allowlisted, agrees with the rule engine.
-5. *Approve* (10 s): "The AI can't run anything. I approve, and the server checks my key."
+5. *Approve* (10 s): **Recovery Centre** → Approve recovery → **Confirm & execute**. "The AI can't run anything. I approve, and the server checks my key."
 6. *Execute and verify* (30 s): the lifecycle stepper moves to Execute, then Verify. Five healthy samples later: **Recovered**.
    Show before/after: CPU 100% → 3%, p95 ~500 ms → 11 ms, **new PID**. "We didn't just turn the dashboard green."
 7. *Record* (10 s): Incident History shows the timeline and the audit log.
@@ -34,7 +34,7 @@ signed in, Command Center on screen, healthy for > 60 s. A backup screen recordi
 ## 4:20–5:00 · Impact
 - Turns 30–60 minutes of manual triage into under a minute, with a human still in control.
 - Every incident leaves a full, auditable record that feeds future investigations.
-- Close: **"Don't just monitor systems. Make them resilient."**
+- Close: **"Detect. Understand. Recover. Verify."**
 
 ---
 

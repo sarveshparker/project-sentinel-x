@@ -141,8 +141,23 @@ def diagnose(bundle: EvidenceBundle) -> Diagnosis:
             "" if workload else no_logs,
         )
 
+    # Latency without CPU pressure: only named when the logs show requests waiting on a shared resource.
+    if "latency_p95_ms" in metrics and "error_rate" not in metrics and has("connection pool", "pool exhausted", "lock wait"):
+        return make(
+            f"{svc} API latency has degraded while CPU and memory stay within limits.",
+            "Requests are waiting for a database connection: the connection pool is exhausted (connections held by a "
+            "long-running job are not returned), so each order queues before it is processed.",
+            "latency_degradation",
+            _refs(bundle, "metric", metric="latency_p95_ms") + _refs(bundle, "log", contains=("pool", "connection"))
+            + _refs(bundle, "health", contains=("latency",)),
+            "high", 0.7, "restart_container",
+            "Restarting the container closes the leaked connections and gives the service a fresh pool.",
+            "medium", ["monitor_only", "manual_investigation"],
+            "The job that leaked the connections is named only by the logs; it should be fixed after recovery.",
+        )
+
     if "error_rate" in metrics:
-        upstream = has("upstream", "timeout", "timed out", "connection refused")
+        upstream =has("upstream", "timeout", "timed out", "connection refused")
         if upstream:
             return make(
                 f"{svc} is returning elevated HTTP 5xx errors.",

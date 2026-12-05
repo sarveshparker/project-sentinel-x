@@ -21,8 +21,8 @@ export function OperatorControl() {
   if (op)
     return (
       <div className="flex items-center gap-2">
-        <span className="mono-label inline-flex items-center gap-1.5 text-ok">
-          <ShieldCheck className="size-3.5" aria-hidden /> Operator: <b className="font-semibold">{op.name}</b>
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-ok">
+          <ShieldCheck className="size-3.5" aria-hidden /> Operator: <b className="truncate font-bold">{op.name}</b>
         </span>
         <Button ref={trigger} variant="secondary" onClick={() => setOperator(null)} title="Sign out">
           <LogOut className="size-4" aria-hidden />
@@ -77,11 +77,11 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[2px]" role="dialog" aria-modal aria-labelledby="op-title">
-      <form onSubmit={submit} className="w-full max-w-sm border border-ink bg-bg p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px]" role="dialog" aria-modal aria-labelledby="op-title">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-line bg-panel p-6 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="op-title" className="flex items-center gap-2 text-2xl font-medium tracking-[-0.03em]">
-            <KeyRound className="size-4" aria-hidden /> Operator sign-in
+          <h2 id="op-title" className="flex items-center gap-2 text-xl font-extrabold tracking-[-0.02em]">
+            <KeyRound className="size-4 text-accent" aria-hidden /> Operator sign-in
           </h2>
           <button type="button" onClick={onClose} className="text-muted hover:text-ink" aria-label="Close">
             <X className="size-4" />
@@ -99,7 +99,7 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
           minLength={2}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="mb-3 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
+          className="mb-3 w-full rounded-md border border-line-strong bg-panel px-3 py-2 text-sm outline-none focus:border-accent"
         />
         <label className="mono-label mb-1.5 block text-muted" htmlFor="op-key">Operator key</label>
         <input
@@ -109,7 +109,7 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
           autoComplete="off"
           value={key}
           onChange={(e) => setKey(e.target.value)}
-          className="mb-4 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 font-mono text-sm outline-none focus:border-ink"
+          className="mb-4 w-full rounded-md border border-line-strong bg-panel px-3 py-2 font-mono text-sm outline-none focus:border-accent"
         />
         {err && <div className="mb-3"><ErrorNote>{err}</ErrorNote></div>}
         <Button type="submit" variant="primary" busy={busy} className="w-full">

@@ -25,7 +25,7 @@ export function IncidentPicker({
   const fromUrl = Number(params.get("id"));
   const selected = fromUrl || (list.find(prefer) ?? list[0])?.id;
 
-  if (data && !list.length) return <Card><Empty title={emptyTitle}>Trigger a failure from the Command Center to see Sentinel in action.</Empty></Card>;
+  if (data && !list.length) return <Card><Empty title={emptyTitle}>Run a simulation in the Failure Injection Lab to see Sentinel in action.</Empty></Card>;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
@@ -33,12 +33,12 @@ export function IncidentPicker({
         {list.map((i) => (
           <button key={i.id} onClick={() => router.replace(`${path}?id=${i.id}`, { scroll: false })}
             className={cx("w-full rounded-lg border px-3 py-2 text-left transition-colors",
-              i.id === selected ? "border-accent/50 bg-accent/5" : "border-line bg-panel hover:border-line-strong")}>
+              i.id === selected ? "border-accent bg-accent/[0.06] shadow-[inset_3px_0_0_#16734a]" : "border-line bg-panel hover:border-line-strong")}>
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-xs text-muted">{i.code}</span>
               <IncidentStatusBadge status={i.status} />
             </div>
-            <div className="mt-1 truncate text-sm">{i.title}</div>
+            <div className="mt-1 truncate text-sm font-semibold">{i.title}</div>
           </button>
         ))}
       </nav>

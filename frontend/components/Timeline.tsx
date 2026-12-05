@@ -5,10 +5,10 @@ import type { TimelineEvent } from "@/lib/types";
 import { cx } from "./ui";
 
 const ACTOR = {
-  system: { icon: Server, cls: "text-muted border border-line-strong" },
-  ai: { icon: Bot, cls: "text-bg bg-ink" },
-  operator: { icon: User, cls: "text-ink border border-ink" },
-  agent: { icon: Cpu, cls: "text-ink bg-panel-2" },
+  system: { icon: Server, cls: "text-muted bg-panel border border-line-strong" },
+  ai: { icon: Bot, cls: "text-white bg-accent" },
+  operator: { icon: User, cls: "text-ink bg-marigold/40 border border-marigold" },
+  agent: { icon: Cpu, cls: "text-accent-deep bg-accent/10 border border-accent/30" },
 };
 
 const BAD = new Set(["recovery_failed", "verification_failed", "investigation_failed", "recovery_denied", "agent_offline"]);
@@ -31,12 +31,12 @@ export function Timeline({ events, showIncident }: { events: TimelineEvent[]; sh
                 <time className="font-mono">{clock(e.ts)}</time>
                 <span className="mono-label">{e.actor}</span>
                 {showIncident && e.incident_id && (
-                  <Link href={`/incidents/${e.incident_id}`} className="font-mono text-ink underline underline-offset-2 hover:opacity-60">
+                  <Link href={`/incidents/${e.incident_id}`} className="font-mono text-accent underline underline-offset-2 hover:text-accent-deep">
                     INC-{String(e.incident_id).padStart(4, "0")}
                   </Link>
                 )}
               </div>
-              <p className={cx("mt-0.5 text-sm leading-snug", BAD.has(e.kind) ? "text-crit" : GOOD.has(e.kind) ? "text-ok" : "text-ink-2")}>
+              <p className={cx("mt-0.5 text-sm leading-snug", BAD.has(e.kind) ? "font-medium text-crit" : GOOD.has(e.kind) ? "font-medium text-ok" : "text-ink-2")}>
                 {e.message}
               </p>
             </div>

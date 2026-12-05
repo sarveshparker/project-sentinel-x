@@ -18,13 +18,13 @@ export default function IncidentsPage() {
   return (
     <>
       <PageHeader
-        n={3} title="Incident Management"
+        n={3} title="Incidents"
         subtitle="Every anomaly Sentinel confirmed. Related signals are correlated into one incident, never duplicated."
         actions={
-          <div className="flex rounded-lg border border-line p-0.5" role="tablist">
+          <div className="flex rounded-md border border-line bg-panel p-0.5" role="tablist">
             {FILTERS.map((f) => (
               <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}
-                className={cx("rounded-md px-3 py-1 text-sm capitalize", filter === f ? "bg-accent/15 text-ink" : "text-muted hover:text-ink")}>
+                className={cx("rounded px-3 py-1.5 text-[12.5px] font-semibold capitalize", filter === f ? "bg-accent text-white" : "text-ink-2 hover:text-ink")}>
                 {f}
               </button>
             ))}
@@ -34,14 +34,14 @@ export default function IncidentsPage() {
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
       <Card title={`${data?.incidents.length ?? 0} incidents`} icon={ShieldAlert}>
         {data && !data.incidents.length ? (
-          <Empty title="No incidents in this view">Use &quot;Simulate failure&quot; on the Command Center to trigger one.</Empty>
+          <Empty title="No incidents in this view">Run a simulation in the Failure Injection Lab to trigger one.</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[960px] text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-muted">
+              <thead className="text-left">
                 <tr className="border-b border-line">
                   {["Incident", "Title", "Severity", "Detected", "Service", "Status", "Root cause", "Recovery"].map((h) => (
-                    <th key={h} className="px-2 py-2 font-medium">{h}</th>
+                    <th key={h} className="mono-label px-2 py-2 text-muted">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -49,9 +49,9 @@ export default function IncidentsPage() {
                 {data?.incidents.map((i) => (
                   <tr key={i.id} tabIndex={0} onClick={() => router.push(`/incidents/${i.id}`)}
                     onKeyDown={(e) => e.key === "Enter" && router.push(`/incidents/${i.id}`)}
-                    className="cursor-pointer border-b border-line/60 align-top last:border-0 hover:bg-panel-2/50 focus:bg-panel-2/60 focus:outline-none">
-                    <td className="px-2 py-3 font-mono text-accent">{i.code}</td>
-                    <td className="px-2 py-3 font-medium">{i.title}</td>
+                    className="cursor-pointer border-b border-line/60 align-top last:border-0 hover:bg-panel-2 focus:bg-panel-2 focus:outline-none">
+                    <td className="px-2 py-3 font-mono font-semibold text-accent">{i.code}</td>
+                    <td className="px-2 py-3 font-semibold">{i.title}</td>
                     <td className="px-2 py-3"><SeverityBadge severity={i.severity} /></td>
                     <td className="whitespace-nowrap px-2 py-3 text-xs text-ink-2">{stamp(i.detected_at)}</td>
                     <td className="px-2 py-3 font-mono text-xs">{i.service}</td>

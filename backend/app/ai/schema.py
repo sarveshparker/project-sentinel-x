@@ -6,7 +6,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
 Category = Literal[
-    "cpu_saturation", "memory_exhaustion", "dependency_failure", "service_crash", "configuration_fault", "unknown"
+    "cpu_saturation", "memory_exhaustion", "dependency_failure", "service_crash", "configuration_fault",
+    "latency_degradation", "unknown"
 ]
 Action = Literal["restart_container", "rollback_config", "monitor_only", "manual_investigation"]
 

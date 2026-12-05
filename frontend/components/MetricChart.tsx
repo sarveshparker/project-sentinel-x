@@ -12,12 +12,12 @@ import {
 } from "recharts";
 import type { HistoryPoint } from "@/lib/types";
 
-// Single-series charts: one metric, one axis, one series colour (ink), threshold as a dashed rule.
-const SERIES = "#0a0a0a";
-const GRID = "#ececea";
-const AXIS = "#6e6e6e";
-const THRESH = "#b45309";
-const MONO = "var(--font-plex-mono), ui-monospace, monospace";
+// Single-series charts: one metric, one axis, one series colour (emerald), threshold as a dashed marigold rule.
+const SERIES = "#16734a";
+const GRID = "#ebe3d3";
+const AXIS = "#77766a";
+const THRESH = "#b8801a";
+const MONO = "var(--font-jetbrains-mono), ui-monospace, monospace";
 
 export function MetricChart({
   points,
@@ -57,7 +57,7 @@ export function MetricChart({
           <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={SERIES} stopOpacity={0.1} />
+                <stop offset="0%" stopColor={SERIES} stopOpacity={0.18} />
                 <stop offset="100%" stopColor={SERIES} stopOpacity={0} />
               </linearGradient>
             </defs>
@@ -84,9 +84,9 @@ export function MetricChart({
             />
             <Tooltip
               cursor={{ stroke: AXIS, strokeWidth: 1 }}
-              contentStyle={{ background: "#ffffff", border: "1px solid #0a0a0a", borderRadius: 0, fontSize: 12, fontFamily: MONO }}
-              labelStyle={{ color: "#6e6e6e" }}
-              itemStyle={{ color: "#0a0a0a" }}
+              contentStyle={{ background: "#fffcf5", border: "1px solid #cbbfa6", borderRadius: 6, fontSize: 12, fontFamily: MONO }}
+              labelStyle={{ color: "#77766a" }}
+              itemStyle={{ color: "#292a24" }}
               labelFormatter={(t) => new Date(t as number).toLocaleTimeString()}
               formatter={(v) => [v == null ? "—" : format(Number(v)), label]}
             />
@@ -103,12 +103,12 @@ export function MetricChart({
               type="monotone"
               dataKey="v"
               stroke={SERIES}
-              strokeWidth={1.75}
+              strokeWidth={2}
               fill={`url(#${gid})`}
               connectNulls={false}
               isAnimationActive={false}
               dot={false}
-              activeDot={{ r: 4, stroke: "#ffffff", strokeWidth: 2 }}
+              activeDot={{ r: 4, stroke: "#fffcf5", strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>
