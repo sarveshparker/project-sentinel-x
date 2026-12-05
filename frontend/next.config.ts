@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
-// SEC-001 / SEC-009: browser security headers. The CSP is ENFORCED (it was report-only with no report endpoint, so it
-// protected nothing). Production showed no violations; add any new origin (e.g. a different API URL) to it.
+// SEC-001: browser security headers. The CSP is report-only for now so a missed source cannot break the console;
+// switch the header name to Content-Security-Policy once it has been observed clean in production.
 const apiOrigin = (() => {
   try {
     return new URL(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").origin;
@@ -12,8 +12,7 @@ const apiOrigin = (() => {
 
 const csp = [
   "default-src 'self'",
-  // `next dev` needs eval for React Refresh and error overlays; production builds never get it.
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
+  "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
@@ -28,7 +27,7 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-  { key: "Content-Security-Policy", value: csp },
+  { key: "Content-Security-Policy-Report-Only", value: csp },
 ];
 
 const nextConfig: NextConfig = {
