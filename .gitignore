@@ -28,3 +28,6 @@ next-env.d.ts
 
 # claude code local settings
 .claude/settings.local.json
+
+# local run logs (scripts/start.sh)
+.logs/

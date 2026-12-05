@@ -46,6 +46,27 @@ Architecture and security design: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
+## Quick start (one command)
+
+```bash
+git clone <your-repo-url> project-sentinel-x && cd project-sentinel-x
+./scripts/start.sh
+```
+
+That single command:
+
+1. creates `.env` from the template and fills `OPERATOR_API_KEY`, `AGENT_TOKEN` and `CHAOS_TOKEN` with random values
+   (`scripts/init_env.py`: never overwrites an existing value, never prints one)
+2. creates `.venv` and installs the backend + agent dependencies, and installs the frontend's (only when they change)
+3. starts the control plane, the recovery agent (which runs the demo app) and the command center on free ports,
+   opens the dashboard and copies the operator key to your clipboard for **Operator sign-in**
+
+Ctrl+C stops everything. Logs are in `.logs/`. Needs Python 3.12+ and Node.js 20+. Uses Docker for the demo app and
+Prometheus if Docker is running, otherwise process mode (labelled `executor: process`). Options: `BACKEND_PORT`,
+`FRONTEND_PORT`, `DEMO_PORT`, `NO_OPEN=1`, `NO_CLIPBOARD=1`.
+
+The manual steps below do the same thing by hand.
+
 ## Installation (macOS)
 
 Prerequisites: **Python 3.12+**, **Node.js 20+**, **Git**, and **Docker Desktop** (recommended; see *No Docker?* below).
