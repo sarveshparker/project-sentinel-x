@@ -2,12 +2,12 @@
 
 import { Server } from "lucide-react";
 import { Card, ErrorNote, PageHeader, Skeleton, StatusBadge } from "@/components/ui";
-import { usePoll } from "@/hooks/usePoll";
+import { useSharedPoll } from "@/hooks/usePoll";
 import { api } from "@/lib/api";
 import { ago, duration, mb, ms, pct, ratio } from "@/lib/format";
 
 export default function ServicesPage() {
-  const { data, error, loading } = usePoll(api.services, 2500);
+  const { data, error, loading } = useSharedPoll("services", api.services, 2500);
   return (
     <>
       <PageHeader title="Services" subtitle="Health and resource usage of every component Sentinel observes. All values are measured live." />
@@ -15,10 +15,11 @@ export default function ServicesPage() {
       <Card title="Service inventory" icon={Server}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
+            <caption className="sr-only">Monitored services with health, resource usage and last health check</caption>
             <thead className="text-left text-xs uppercase tracking-wide text-muted">
               <tr className="border-b border-line">
                 {["Service", "Health", "CPU", "Memory", "p95 response", "Error rate", "Availability", "Uptime", "Last health check"].map((h) => (
-                  <th key={h} className="px-2 py-2 font-medium">{h}</th>
+                  <th key={h} scope="col" className="px-2 py-2 font-medium">{h}</th>
                 ))}
               </tr>
             </thead>

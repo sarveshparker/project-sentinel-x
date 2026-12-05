@@ -39,8 +39,18 @@ export function MetricChart({
 }) {
   const data = points.map((p) => ({ t: new Date(p.ts).getTime(), v: p[metric] as number | null }));
   const gid = `g-${String(metric)}`;
+  // A11Y-001: a screen-reader summary of what the chart shows (latest value against the threshold).
+  const latest = [...data].reverse().find((d) => d.v != null)?.v;
+  const summary = [
+    `${label} over time`,
+    latest == null ? "no current value" : `current ${format(latest)}`,
+    threshold == null ? null : `threshold ${format(threshold)}`,
+    latest == null || threshold == null ? null : latest > threshold ? "above threshold" : "within threshold",
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
-    <figure aria-label={`${label} over time`}>
+    <figure role="img" aria-label={summary}>
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -85,7 +95,7 @@ export function MetricChart({
                 stroke={THRESH}
                 strokeDasharray="4 4"
                 strokeWidth={1}
-                label={{ value: `threshold ${format(threshold)}`, position: "insideTopRight", fill: "#b4c0d6", fontSize: 10 }}
+                label={{ value: `threshold ${format(threshold)}`, position: "insideTopRight", fill: "#b4c0d6", fontSize: 11 }}
               />
             )}
             <Area

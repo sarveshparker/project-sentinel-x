@@ -5,7 +5,7 @@ import { useState } from "react";
 import { OperatorDialog } from "@/components/OperatorControl";
 import { Button, Card, ErrorNote, KV, PageHeader, Pill, StatusBadge } from "@/components/ui";
 import { useOperator } from "@/hooks/useOperator";
-import { usePoll } from "@/hooks/usePoll";
+import { useSharedPoll } from "@/hooks/usePoll";
 import { API_URL, api } from "@/lib/api";
 import { duration } from "@/lib/format";
 import type { Thresholds } from "@/lib/types";
@@ -22,8 +22,8 @@ const FIELDS: { key: keyof Thresholds; label: string; hint: string; step: number
 ];
 
 export default function SettingsPage() {
-  const settings = usePoll(api.settings, 10000);
-  const status = usePoll(api.status, 3000);
+  const settings = useSharedPoll("settings", api.settings, 10000);
+  const status = useSharedPoll("status", api.status, 3000);
   const op = useOperator();
   const [edits, setEdits] = useState<Partial<Thresholds>>({});
   const [busy, setBusy] = useState(false);

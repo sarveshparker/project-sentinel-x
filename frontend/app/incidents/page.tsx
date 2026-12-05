@@ -4,7 +4,7 @@ import { ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Card, cx, Empty, ErrorNote, IncidentStatusBadge, PageHeader, SeverityBadge } from "@/components/ui";
-import { usePoll } from "@/hooks/usePoll";
+import { useSharedPoll } from "@/hooks/usePoll";
 import { api } from "@/lib/api";
 import { humanize, stamp } from "@/lib/format";
 
@@ -12,7 +12,7 @@ const FILTERS = ["active", "resolved", "all"] as const;
 
 export default function IncidentsPage() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
-  const { data, error } = usePoll(() => api.incidents(filter, 100), 2500, [filter]);
+  const { data, error } = useSharedPoll(`incidents:${filter}:100`, () => api.incidents(filter, 100), 2500);
   const router = useRouter();
 
   return (

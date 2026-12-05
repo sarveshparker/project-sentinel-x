@@ -6,13 +6,13 @@ import { useState } from "react";
 import { EngineBadge, OpStatus } from "@/components/incident";
 import { Timeline } from "@/components/Timeline";
 import { Card, Empty, ErrorNote, IncidentStatusBadge, PageHeader, SeverityBadge, Stat, cx } from "@/components/ui";
-import { usePoll } from "@/hooks/usePoll";
+import { useSharedPoll } from "@/hooks/usePoll";
 import { api } from "@/lib/api";
 import { ACTION_LABEL, duration, humanize, stamp } from "@/lib/format";
 
 export default function HistoryPage() {
-  const { data, error } = usePoll(() => api.incidents("resolved", 200), 5000);
-  const all = usePoll(() => api.incidents("all", 500), 5000);
+  const { data, error } = useSharedPoll("incidents:resolved:200", () => api.incidents("resolved", 200), 5000);
+  const all = useSharedPoll("incidents:all:500", () => api.incidents("all", 500), 5000);
   const [open, setOpen] = useState<number | null>(null);
   const list = data?.incidents ?? [];
   const everything = all.data?.incidents ?? [];
@@ -56,8 +56,8 @@ export default function HistoryPage() {
 }
 
 function HistoryDetail({ id }: { id: number }) {
-  const inc = usePoll(() => api.incident(id), 15000, [id]);
-  const tl = usePoll(() => api.timeline(id), 15000, [id]);
+  const inc = useSharedPoll(`incident:${id}`, () => api.incident(id), 15000);
+  const tl = useSharedPoll(`timeline:${id}`, () => api.timeline(id), 15000);
   const d = inc.data;
   if (!d) return <div className="pb-4 pl-7 text-sm text-muted">Loading…</div>;
   return (

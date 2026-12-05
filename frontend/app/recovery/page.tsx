@@ -6,14 +6,15 @@ import { Suspense } from "react";
 import { OpStatus } from "@/components/incident";
 import { IncidentPicker } from "@/components/IncidentPicker";
 import { IncidentWorkspace } from "@/components/IncidentWorkspace";
-import { Card, Empty, PageHeader, Pill, Skeleton } from "@/components/ui";
-import { usePoll } from "@/hooks/usePoll";
+import { Card, Empty, ErrorNote, PageHeader, Pill, Skeleton } from "@/components/ui";
+import { useOperator } from "@/hooks/useOperator";
+import { useSharedPoll } from "@/hooks/usePoll";
 import { api } from "@/lib/api";
 import { ACTION_LABEL, stamp } from "@/lib/format";
 
 export default function RecoveryPage() {
-  const ops = usePoll(() => api.operations(15), 3000);
-  const audit = usePoll(() => api.audit(15), 3000);
+  const ops = useSharedPoll("operations:15", () => api.operations(15), 3000);
+  const op = useOperator();
   return (
     <>
       <PageHeader
@@ -53,23 +54,30 @@ export default function RecoveryPage() {
           )}
         </Card>
         <Card title="Security audit log" icon={Lock}>
-          {!audit.data?.entries.length ? <Empty title="No audit entries" /> : (
-            <ul className="divide-y divide-line">
-              {audit.data.entries.map((a) => (
-                <li key={a.id} className="py-2 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Pill tone={a.outcome === "denied" || a.outcome === "failed" ? "crit" : "ok"}>{a.outcome}</Pill>
-                    <span className="font-mono text-xs">{a.action}</span>
-                    <span className="text-xs text-ink-2">{a.target}</span>
-                    <span className="ml-auto text-xs text-muted">{stamp(a.ts)}</span>
-                  </div>
-                  <div className="mt-0.5 text-xs text-muted">{a.actor}{a.detail ? ` · ${a.detail}` : ""}</div>
-                </li>
-              ))}
-            </ul>
-          )}
+          {op ? <AuditLog /> : <Empty title="Sign in to view the audit log">The audit log is visible to operators only.</Empty>}
         </Card>
       </div>
     </>
+  );
+}
+
+/** Only mounted while signed in: the audit API requires the operator key (SEC-002). */
+function AuditLog() {
+  const audit = useSharedPoll("audit:15", () => api.audit(15), 3000);
+  if (audit.error && !audit.data) return <ErrorNote>{audit.error}</ErrorNote>;
+  return !audit.data?.entries.length ? <Empty title="No audit entries" /> : (
+    <ul className="divide-y divide-line">
+      {audit.data.entries.map((a) => (
+        <li key={a.id} className="py-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill tone={a.outcome === "denied" || a.outcome === "failed" ? "crit" : "ok"}>{a.outcome}</Pill>
+            <span className="font-mono text-xs">{a.action}</span>
+            <span className="text-xs text-ink-2">{a.target}</span>
+            <span className="ml-auto text-xs text-muted">{stamp(a.ts)}</span>
+          </div>
+          <div className="mt-0.5 text-xs text-muted">{a.actor}{a.detail ? ` · ${a.detail}` : ""}</div>
+        </li>
+      ))}
+    </ul>
   );
 }

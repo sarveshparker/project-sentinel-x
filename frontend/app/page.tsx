@@ -1,15 +1,22 @@
 "use client";
 
 import { Activity, AlertTriangle, CheckCircle2, Clock, Cpu, Gauge, MemoryStick, Radio, ShieldAlert, Timer } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { InjectFailure } from "@/components/InjectFailure";
-import { MetricChart } from "@/components/MetricChart";
 import { Timeline } from "@/components/Timeline";
 import { Card, cx, Empty, ErrorNote, IncidentStatusBadge, PageHeader, SeverityBadge, Skeleton, Stat, StatusBadge } from "@/components/ui";
-import { usePoll } from "@/hooks/usePoll";
+import { useMetricHistory } from "@/hooks/useMetricHistory";
+import { useSharedPoll } from "@/hooks/usePoll";
 import { api } from "@/lib/api";
 import { ago, duration, mb, ms, pct, ratio } from "@/lib/format";
 import type { OverallStatus } from "@/lib/types";
+
+// PERF-001: recharts is loaded after first paint; the placeholder has the chart's exact height (170px).
+const MetricChart = dynamic(() => import("@/components/MetricChart").then((m) => m.MetricChart), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[170px]" />,
+});
 
 const BANNER: Record<OverallStatus, { cls: string; icon: typeof Activity; title: string }> = {
   healthy: { cls: "border-ok/30 bg-ok/5 text-ok", icon: CheckCircle2, title: "All systems operational" },
@@ -20,10 +27,12 @@ const BANNER: Record<OverallStatus, { cls: string; icon: typeof Activity; title:
 };
 
 export default function CommandCenter() {
-  const m = usePoll(api.metrics, 2000);
-  const h = usePoll(() => api.history(undefined, 10), 3000);
-  const inc = usePoll(() => api.incidents("active", 10), 2500);
-  const ev = usePoll(() => api.events(14), 3000);
+  const m = useSharedPoll("metrics", api.metrics, 2000);
+  const h = useMetricHistory(10, 3000);
+  // Shared with the sidebar badge (same request); the dashboard lists the 10 most recent.
+  const inc = useSharedPoll("incidents:active:20", () => api.incidents("active", 20), 2500);
+  const activeList = inc.data?.incidents.slice(0, 10) ?? [];
+  const ev = useSharedPoll("events:14", () => api.events(14), 3000);
 
   const snap = m.data;
   const s = snap?.target.sample;
@@ -85,11 +94,11 @@ export default function CommandCenter() {
           </div>
 
           <Card title="Active incidents" icon={ShieldAlert} action={<Link href="/incidents" className="text-xs text-cyan hover:underline">All incidents →</Link>}>
-            {!inc.data?.incidents.length ? (
+            {!activeList.length ? (
               <Empty icon={CheckCircle2} title="No active incidents" />
             ) : (
               <ul className="divide-y divide-line">
-                {inc.data.incidents.map((i) => (
+                {activeList.map((i) => (
                   <li key={i.id}>
                     <Link href={`/incidents/${i.id}`} className="flex flex-wrap items-center gap-3 py-2.5 hover:bg-panel-2/50">
                       <span className="font-mono text-xs text-muted">{i.code}</span>

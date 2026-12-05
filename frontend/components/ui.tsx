@@ -9,7 +9,7 @@ import {
   ShieldAlert,
   XCircle,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -118,6 +118,8 @@ export function Button({
   type = "button",
   className,
   title,
+  ariaLabel,
+  ref,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -127,6 +129,8 @@ export function Button({
   type?: "button" | "submit";
   className?: string;
   title?: string;
+  ariaLabel?: string;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const v = {
     primary: "bg-cyan text-bg hover:bg-cyan/90 font-semibold",
@@ -137,8 +141,10 @@ export function Button({
   }[variant];
   return (
     <button
+      ref={ref}
       type={type}
       title={title}
+      aria-label={ariaLabel}
       onClick={onClick}
       disabled={disabled || busy}
       className={cx(

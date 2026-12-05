@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { usePoll } from "@/hooks/usePoll";
+import { useSharedPoll } from "@/hooks/usePoll";
 import { api } from "@/lib/api";
 import type { IncidentSummary } from "@/lib/types";
 import { Card, cx, Empty, IncidentStatusBadge } from "./ui";
@@ -20,7 +20,7 @@ export function IncidentPicker({
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
-  const { data } = usePoll(() => api.incidents("all", 30), 3000);
+  const { data } = useSharedPoll("incidents:all:30", () => api.incidents("all", 30), 3000);
   const list = data?.incidents ?? [];
   const fromUrl = Number(params.get("id"));
   const selected = fromUrl || (list.find(prefer) ?? list[0])?.id;

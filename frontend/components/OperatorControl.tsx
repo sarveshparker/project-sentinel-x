@@ -1,15 +1,22 @@
 "use client";
 
 import { KeyRound, LogOut, ShieldCheck, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOperator } from "@/hooks/useOperator";
 import { api } from "@/lib/api";
-import { setOperator } from "@/lib/operator";
+import { getRememberedName, setOperator } from "@/lib/operator";
 import { Button, ErrorNote } from "./ui";
 
 export function OperatorControl() {
   const op = useOperator();
   const [open, setOpen] = useState(false);
+  // A11Y-002: when the dialog closes, focus returns to the header button (sign-in, or sign-out after signing in).
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) trigger.current?.focus();
+    wasOpen.current = open;
+  }, [open, op]);
 
   if (op)
     return (
@@ -17,7 +24,7 @@ export function OperatorControl() {
         <span className="hidden items-center gap-1.5 text-xs text-ok sm:inline-flex">
           <ShieldCheck className="size-4" aria-hidden /> Operator: <b className="font-semibold">{op.name}</b>
         </span>
-        <Button variant="ghost" onClick={() => setOperator(null)} title="Sign out">
+        <Button ref={trigger} variant="ghost" onClick={() => setOperator(null)} title="Sign out">
           <LogOut className="size-4" aria-hidden />
           <span className="sr-only sm:not-sr-only">Sign out</span>
         </Button>
@@ -26,8 +33,8 @@ export function OperatorControl() {
 
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        <KeyRound className="size-4" aria-hidden /> Operator sign-in
+      <Button ref={trigger} variant="secondary" onClick={() => setOpen(true)} ariaLabel="Operator sign-in" className="max-sm:px-2.5">
+        <KeyRound className="size-4" aria-hidden /> <span className="max-sm:hidden">Operator sign-in</span>
       </Button>
       {open && <OperatorDialog onClose={() => setOpen(false)} />}
     </>
@@ -35,7 +42,7 @@ export function OperatorControl() {
 }
 
 export function OperatorDialog({ onClose }: { onClose: () => void }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(getRememberedName);
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -62,6 +69,7 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
         {
           rejected: "The backend rejected this operator key.",
           disabled: "Operator actions are disabled on the server: OPERATOR_API_KEY is not configured.",
+          limited: "Too many sign-in attempts. Wait a minute and try again.",
           unreachable: "Cannot reach the backend to verify the key.",
           error: "The backend could not verify the key right now. Try again.",
         }[result],

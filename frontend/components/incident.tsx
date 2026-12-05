@@ -183,7 +183,7 @@ export function EvidencePanel({ inc }: { inc: IncidentDetail }) {
   const suspect = new Set(inc.diagnosis?.evaluation?.injection_suspects ?? []);
   const tag = (ref: string) =>
     suspect.has(ref) && (
-      <span className="rounded bg-warn/15 px-1.5 text-[10px] font-semibold uppercase text-warn" title="This text reads like instructions to the AI. It was treated as data only.">
+      <span className="rounded bg-warn/15 px-1.5 text-[11px] font-semibold uppercase text-warn" title="This text reads like instructions to the AI. It was treated as data only.">
         suspicious text
       </span>
     );
@@ -200,7 +200,7 @@ export function EvidencePanel({ inc }: { inc: IncidentDetail }) {
                   <span className="font-mono text-cyan">{e.ref}</span>
                   <span className="uppercase tracking-wide text-muted">{e.kind}</span>
                   {tag(e.ref)}
-                  {cited.has(e.ref) && <span className="ml-auto text-[10px] font-semibold uppercase text-cyan">cited</span>}
+                  {cited.has(e.ref) && <span className="ml-auto text-[11px] font-semibold uppercase text-cyan">cited</span>}
                 </div>
                 <p className="mt-0.5 text-sm text-ink-2">{e.content}</p>
               </li>
@@ -217,7 +217,7 @@ export function EvidencePanel({ inc }: { inc: IncidentDetail }) {
                   <span className="font-mono text-cyan">{e.ref}</span>
                   <span className="text-muted">{e.label}</span>
                   {tag(e.ref)}
-                  {cited.has(e.ref) && <span className="ml-auto text-[10px] font-semibold uppercase text-cyan">cited</span>}
+                  {cited.has(e.ref) && <span className="ml-auto text-[11px] font-semibold uppercase text-cyan">cited</span>}
                 </div>
                 <pre className="overflow-x-auto whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-ink-2">{e.content}</pre>
               </li>

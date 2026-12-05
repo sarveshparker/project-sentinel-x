@@ -65,7 +65,7 @@ function errorDetail(detail: unknown): string {
   return detail == null ? "" : JSON.stringify(detail);
 }
 
-export type VerifyResult = "ok" | "rejected" | "disabled" | "unreachable" | "error";
+export type VerifyResult = "ok" | "rejected" | "disabled" | "limited" | "unreachable" | "error";
 
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, operator: true });
@@ -75,9 +75,11 @@ export const api = {
   health: () => request<{ status: string; version: string; environment: string; agent_online: boolean }>("/health"),
   status: () => request<StatusInfo>("/api/status"),
   metrics: () => request<MetricsSnapshot>("/api/metrics"),
-  history: (service?: string, minutes = 10) =>
+  history: (service?: string, minutes = 10, since?: string) =>
     request<{ service: string; points: HistoryPoint[] }>(
-      `/api/metrics/history?minutes=${minutes}${service ? `&service=${encodeURIComponent(service)}` : ""}`,
+      `/api/metrics/history?minutes=${minutes}${service ? `&service=${encodeURIComponent(service)}` : ""}${
+        since ? `&since=${encodeURIComponent(since)}` : ""
+      }`,
     ),
   services: () => request<{ services: ServiceRow[] }>("/api/services"),
   logs: (limit = 100) => request<{ service: string; lines: { ts: string; line: string }[] }>(`/api/logs?limit=${limit}`),
@@ -87,13 +89,14 @@ export const api = {
   timeline: (id: number) => request<{ events: TimelineEvent[] }>(`/api/incidents/${id}/timeline`),
   events: (limit = 30) => request<{ events: TimelineEvent[] }>(`/api/events?limit=${limit}`),
   operations: (limit = 50) => request<{ operations: Operation[] }>(`/api/recovery/operations?limit=${limit}`),
-  audit: (limit = 50) => request<{ entries: AuditEntry[] }>(`/api/audit?limit=${limit}`),
   settings: () => request<SettingsInfo>("/api/settings"),
 
   // operator-only (server verifies the key on every call)
+  audit: (limit = 50) => request<{ entries: AuditEntry[] }>(`/api/audit?limit=${limit}`, { operator: true }),
   verifyOperator: (key: string): Promise<VerifyResult> =>
     fetch(`${API_URL}/api/auth/verify`, { method: "POST", headers: { "x-operator-key": key } }).then(
-      (r) => (r.ok ? "ok" : r.status === 401 ? "rejected" : r.status === 503 ? "disabled" : "error"),
+      (r) =>
+        r.ok ? "ok" : r.status === 401 ? "rejected" : r.status === 503 ? "disabled" : r.status === 429 ? "limited" : "error",
       () => "unreachable",
     ),
   injectFailure: (scenario: Scenario) =>

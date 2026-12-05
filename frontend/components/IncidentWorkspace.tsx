@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ListOrdered } from "lucide-react";
 import Link from "next/link";
-import { usePoll } from "@/hooks/usePoll";
+import { useSharedPoll } from "@/hooks/usePoll";
 import { api } from "@/lib/api";
 import {
   DiagnosisHistory,
@@ -19,8 +19,8 @@ import { Card, ErrorNote, Skeleton } from "./ui";
 
 /** Full incident view: lifecycle, diagnosis, evidence, recovery, verification, timeline. */
 export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "full" | "investigation" | "recovery" }) {
-  const inc = usePoll(() => api.incident(id), 2000, [id]);
-  const tl = usePoll(() => api.timeline(id), 2500, [id]);
+  const inc = useSharedPoll(`incident:${id}`, () => api.incident(id), 2000);
+  const tl = useSharedPoll(`timeline:${id}`, () => api.timeline(id), 2500);
   const refresh = () => {
     inc.refresh();
     tl.refresh();
