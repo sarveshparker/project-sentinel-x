@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-// Home-screen icon: the Sentinel pulse line, warm white on an emerald tile (SentinelArena brand).
+// Home-screen icon: the Sentinel pulse line, warm white on an emerald tile (Sentinel X brand).
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
 

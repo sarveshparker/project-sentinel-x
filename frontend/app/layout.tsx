@@ -14,20 +14,20 @@ const DESCRIPTION =
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://sentinel-x-command-center.vercel.app"),
-  title: { default: "SentinelArena · Sentinel X", template: "%s · SentinelArena" },
+  title: { default: "Sentinel X · Autonomous AI-SRE", template: "%s · Sentinel X" },
   description: DESCRIPTION,
-  applicationName: "SentinelArena",
+  applicationName: "Sentinel X",
   // An operations console: keep it out of search indexes (see also app/robots.ts).
   robots: { index: false, follow: false },
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    siteName: "SentinelArena",
-    title: "SentinelArena · Sentinel X",
+    siteName: "Sentinel X",
+    title: "Sentinel X · Autonomous AI-SRE",
     description: DESCRIPTION,
     url: "/",
   },
-  twitter: { card: "summary", title: "SentinelArena · Sentinel X", description: DESCRIPTION },
+  twitter: { card: "summary", title: "Sentinel X · Autonomous AI-SRE", description: DESCRIPTION },
 };
 
 export const viewport: Viewport = { themeColor: "#f3ebdd" };

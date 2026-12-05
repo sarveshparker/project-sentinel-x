@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* SentinelArena design tokens.
+/* Sentinel X design tokens.
  * Parchment page, warm-white panels, emerald for primary actions and healthy states, marigold for attention and
  * pending approvals, crimson (with white text) ONLY for critical alerts, failures and destructive states. */
 @theme inline {

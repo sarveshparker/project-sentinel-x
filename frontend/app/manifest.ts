@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SentinelArena · Sentinel X",
-    short_name: "SentinelArena",
+    name: "Sentinel X · Autonomous AI-SRE",
+    short_name: "Sentinel X",
     description: "Detect. Understand. Recover. Verify.",
     start_url: "/",
     display: "standalone",

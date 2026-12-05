@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui";
 import { IncidentDetailClient } from "./IncidentDetailClient";
 
 export const metadata: Metadata = {
-  title: { absolute: "Incident · SentinelArena" },
+  title: { absolute: "Incident · Sentinel X" },
   alternates: { canonical: null },
 };
 

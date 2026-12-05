@@ -1,7 +1,7 @@
 # 5-minute presentation
 
 **Setup, 5 min before:** Docker + agent running, Vercel dashboard open and warmed up (Render cold start), operator
-signed in, SentinelArena Command Centre on screen, healthy for > 60 s. A backup screen recording is ready on the desktop.
+signed in, Sentinel X Command Centre on screen, healthy for > 60 s. A backup screen recording is ready on the desktop.
 
 ## 0:00–0:40 · Problem
 - "At 2 a.m. your API slows down. Monitoring sends an alert, and then a human does everything else:

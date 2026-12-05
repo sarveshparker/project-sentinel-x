@@ -96,7 +96,7 @@ export function Shell({ children }: { children: ReactNode }) {
               Detect. <span className="text-accent">Understand.</span> Recover. Verify.
             </span>
             <span>The AI recommends. A human approves. Sentinel verifies.</span>
-            <span>SentinelArena · Project Sentinel X · TRIVORA 2026</span>
+            <span>Project Sentinel X · TRIVORA 2026</span>
           </div>
         </footer>
       </div>
@@ -106,15 +106,15 @@ export function Shell({ children }: { children: ReactNode }) {
 
 function Brand({ className, compact }: { className?: string; compact?: boolean }) {
   return (
-    <Link href="/" className={cx("group flex items-center gap-3", className)} aria-label="SentinelArena: Command Centre">
+    <Link href="/" className={cx("group flex items-center gap-3", className)} aria-label="Sentinel X: Command Centre">
       <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-white shadow-[0_2px_0_#105c3c]">
         <ShieldCheck className="size-5" aria-hidden />
       </span>
       <span className="min-w-0">
         <span className="block font-[family-name:var(--font-heading)] text-[17px] font-extrabold leading-none tracking-[-0.02em] text-ink">
-          Sentinel<span className="text-accent">Arena</span>
+          Sentinel <span className="text-accent">X</span>
         </span>
-        {!compact && <span className="mt-1 block text-[11px] font-medium text-muted">Project Sentinel X · operations</span>}
+        {!compact && <span className="mt-1 block text-[11px] font-medium text-muted">Autonomous AI-SRE</span>}
       </span>
     </Link>
   );

@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Recovery Centre",
   description: "Human-approved, allowlisted, verified recovery operations.",
   alternates: { canonical: "/recovery" },
-  openGraph: { title: "Recovery Centre · SentinelArena", url: "/recovery" },
+  openGraph: { title: "Recovery Centre · Sentinel X", url: "/recovery" },
 };
 
 export default function Layout({ children }: LayoutProps<"/recovery">) {

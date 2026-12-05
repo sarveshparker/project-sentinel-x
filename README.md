@@ -1,4 +1,4 @@
-# PROJECT SENTINEL X · SentinelArena
+# PROJECT SENTINEL X
 
 **Detect. Understand. Recover. Verify.** An operations platform that doesn't just watch infrastructure: it
 understands failures, takes authorized action and proves recovery.
@@ -23,7 +23,7 @@ DETECT → INVESTIGATE → DIAGNOSE → RECOMMEND → APPROVE → EXECUTE → VE
 | Fallback | A deterministic rule-based diagnosis, clearly labelled `rule-based`, takes over when Gemini is unavailable |
 | Safe recovery | Human approval (single-use, 10-minute TTL), server-side operator auth, allowlisted actions, a fixed container identity, execution timeouts, and an audit log |
 | Verification | 5 consecutive healthy samples after the restart, a fresh-process check, and real before/after metrics. Failures are reported honestly and re-investigated |
-| SentinelArena UI | 8 sections on a navigation rail: Command Centre, Live Monitoring, Incidents (+detail), AI Investigation, Recovery Centre, Failure Injection Lab, Incident History, Settings. Parchment/emerald/marigold design; crimson only for critical states, with a site-wide critical-incident banner. Recovery needs a second confirmation |
+| Sentinel X UI | 8 sections on a navigation rail: Command Centre, Live Monitoring, Incidents (+detail), AI Investigation, Recovery Centre, Failure Injection Lab, Incident History, Settings. Parchment/emerald/marigold design; crimson only for critical states, with a site-wide critical-incident banner. Recovery needs a second confirmation |
 | Failure Injection Lab | Inject CPU load, memory pressure, API latency (exhausted DB connection pool), stop the test application, plus upstream failures and a bad config push (restart alone fails, so rollback is needed) |
 
 ## Tech stack

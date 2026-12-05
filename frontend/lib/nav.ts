@@ -1,4 +1,4 @@
-/** The sections of SentinelArena, in navigation order (numbered in page headers). */
+/** The sections of Sentinel X, in navigation order (numbered in page headers). */
 export const NAV = [
   { href: "/", label: "Command Centre" },
   { href: "/monitoring", label: "Live Monitoring" },

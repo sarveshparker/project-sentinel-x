@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Live Monitoring",
   description: "CPU, memory, response time, error rate, availability, container status and logs of the monitored application.",
   alternates: { canonical: "/monitoring" },
-  openGraph: { title: "Live Monitoring · SentinelArena", url: "/monitoring" },
+  openGraph: { title: "Live Monitoring · Sentinel X", url: "/monitoring" },
 };
 
 export default function Layout({ children }: LayoutProps<"/monitoring">) {
