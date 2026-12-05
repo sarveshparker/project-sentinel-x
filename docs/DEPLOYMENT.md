@@ -19,6 +19,7 @@ Check on GitHub that **no `.env` file** is in the repo.
    - `OPERATOR_API_KEY`: a new random value (`python3 -c "import secrets;print(secrets.token_urlsafe(32))"`)
    - `AGENT_TOKEN`: another new random value
    - `GEMINI_API_KEY`: from https://aistudio.google.com/apikey (optional)
+   - `ANTHROPIC_API_KEY`: from https://platform.claude.com (optional; turns on Claude for the Copilot, otherwise it answers deterministically). Add it later in the service's **Environment** tab if you skip it now.
    - `CORS_ORIGINS`: leave as `http://localhost:3000` for now (you update it after step 2)
 3. Wait for **Live**. Note the URL, e.g. `https://sentinel-x-backend-mw7y.onrender.com`.
 4. Test it: `curl https://sentinel-x-backend-mw7y.onrender.com/health` → `{"status":"ok",…}`

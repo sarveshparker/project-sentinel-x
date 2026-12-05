@@ -8,6 +8,7 @@ export const NAV = [
   { href: "/lab", label: "Failure Injection Lab", group: "core" },
   { href: "/history", label: "Incident History", group: "core" },
   { href: "/impact", label: "Impact", group: "advanced" },
+  { href: "/copilot", label: "Copilot", group: "advanced" },
   { href: "/settings", label: "Settings", group: "system" },
 ] as const;
 

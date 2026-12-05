@@ -1,0 +1,245 @@
+"""The Copilot's tools. Every one is READ-ONLY: it reads the database or the in-memory live view and returns data.
+
+There is deliberately no tool that approves, rejects, recovers, injects failures or runs commands. Those stay behind
+the operator key and the approval workflow in the dashboard, so the Copilot (and anyone talking to it) cannot change
+system state, whatever a question or a log line says.
+
+Each tool returns `Found` items: a label and link for the UI, and the data the model reads. The service gives every
+item a citation ref (C1, C2, …) that answers must cite.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any, Callable
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.database.models import Incident, MetricSample, RecoveryOperation, TimelineEvent
+from app.impact.topology import NODES
+from app.incidents.service import (
+    ACTIVE_STATUSES,
+    iso,
+    latest_diagnosis,
+    now,
+    serialize_incident,
+)
+from app.monitoring.store import live
+
+_CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def clean(text: Any, n: int = 300) -> str:
+    """Untrusted text (logs, health details) → printable, bounded."""
+    s = _CTRL.sub(" ", str(text if text is not None else ""))
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+@dataclass
+class Found:
+    kind: str
+    label: str
+    link: str
+    data: dict[str, Any]
+    untrusted: bool = False  # contains text written by the monitored system (logs, health details)
+
+
+@dataclass
+class Tool:
+    name: str
+    description: str
+    properties: dict[str, Any]
+    run: Callable[[Session, dict[str, Any]], list[Found]]
+    required: list[str] = field(default_factory=list)
+
+    def schema(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "description": self.description,
+            "strict": True,
+            "input_schema": {"type": "object", "properties": self.properties,
+                             "required": self.required, "additionalProperties": False},
+        }
+
+
+class ToolInputError(ValueError):
+    pass
+
+
+def _int(args: dict, key: str, lo: int, hi: int, default: int) -> int:
+    v = args.get(key, default)
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise ToolInputError(f"{key} must be an integer from {lo} to {hi}")
+    return v
+
+
+def _enum(args: dict, key: str, allowed: tuple[str, ...], default: str | None = None) -> str:
+    v = args.get(key, default)
+    if v not in allowed:
+        raise ToolInputError(f"{key} must be one of: {', '.join(allowed)}")
+    return v
+
+
+# ---------------------------------------------------------------- tools
+def system_status(db: Session, args: dict) -> list[Found]:
+    from app.api.routes import metrics  # the same function behind GET /api/metrics
+
+    m = metrics(db)
+    sample = (m["target"]["sample"] or {})
+    keep = ("health", "cpu_percent", "memory_percent", "latency_p50_ms", "latency_p95_ms", "error_rate",
+            "request_rate", "container_status", "age_s")
+    return [Found("status", "Live system status", "/", {
+        "overall": m["overall"],
+        "target": {"service": m["target"]["service"], "status": m["target"]["status"],
+                   "reason": clean(m["target"]["reason"]), "availability_10m": m["target"]["availability_10m"],
+                   "latest_sample": {k: sample.get(k) for k in keep}},
+        "agent": m["agent"],
+        "incidents": m["incidents"],
+        "thresholds": {k: m["thresholds"][k] for k in ("cpu_percent", "memory_percent", "latency_p95_ms", "error_rate")},
+    }, untrusted=True)]
+
+
+def list_incidents(db: Session, args: dict) -> list[Found]:
+    status = _enum(args, "status", ("all", "active", "resolved"), "all")
+    limit = _int(args, "limit", 1, 20, 10)
+    q = select(Incident).order_by(Incident.id.desc()).limit(limit)
+    if status == "active":
+        q = q.where(Incident.status.in_(ACTIVE_STATUSES))
+    elif status == "resolved":
+        q = q.where(Incident.status.not_in(ACTIVE_STATUSES))
+    rows = [serialize_incident(db, i) for i in db.scalars(q)]
+    keep = ("code", "title", "severity", "status", "detected_at", "resolved_at", "root_cause_category",
+            "recommended_action", "confidence", "recovery_status", "recovery_duration_s", "attempts")
+    return [Found("incidents", f"Incident list ({status}, {len(rows)} shown)", "/incidents",
+                  {"status_filter": status, "count": len(rows), "incidents": [{k: r[k] for k in keep} for r in rows]})]
+
+
+def get_incident(db: Session, args: dict) -> list[Found]:
+    incident_id = _int(args, "incident_id", 1, 10_000_000, 0)
+    inc = db.get(Incident, incident_id)
+    if not inc:
+        raise ToolInputError(f"incident {incident_id} does not exist")
+    full = serialize_incident(db, inc, full=True)
+    diag = latest_diagnosis(db, inc.id)
+    events = db.scalars(select(TimelineEvent).where(TimelineEvent.incident_id == inc.id)
+                        .order_by(TimelineEvent.id.desc()).limit(15)).all()
+    data = {k: full[k] for k in ("code", "title", "service", "severity", "status", "detected_at", "updated_at",
+                                 "resolved_at", "root_cause", "root_cause_category", "recovery_status",
+                                 "recovery_duration_s", "attempts")}
+    data["signals"] = [clean(s.get("message", s), 200) if isinstance(s, dict) else clean(s, 200) for s in full["signals"]][:10]
+    if diag:
+        p = diag.payload
+        data["diagnosis"] = {"engine": diag.engine, "summary": p.get("summary"), "probable_root_cause": p.get("probable_root_cause"),
+                             "recommended_action": p.get("recommended_action"), "action_rationale": p.get("action_rationale"),
+                             "confidence": full["confidence"], "risk_level": p.get("risk_level"),
+                             "uncertainty_notes": p.get("uncertainty_notes"),
+                             "verification_criteria": p.get("verification_criteria")}
+    data["approvals"] = [{k: a[k] for k in ("action", "decision", "operator", "created_at")} for a in full["approvals"]]
+    data["operations"] = [{k: o[k] for k in ("id", "action", "status", "queued_at", "finished_at", "error")} for o in full["operations"]]
+    data["verifications"] = [{k: v[k] for k in ("status", "samples_seen", "reason", "finished_at")} for v in full["verifications"]]
+    data["recent_timeline"] = [{"ts": iso(e.ts), "actor": e.actor, "kind": e.kind, "message": clean(e.message, 240)}
+                               for e in reversed(events)]
+    return [Found("incident", f"{inc.code}: {inc.title}", f"/incidents/{inc.id}", data, untrusted=True)]
+
+
+def recent_logs(db: Session, args: dict) -> list[Found]:
+    limit = _int(args, "limit", 1, 50, 25)
+    lines = live.recent_logs(settings.demo_service, limit)
+    return [Found("logs", f"Last {len(lines)} log lines of {settings.demo_service}", "/monitoring",
+                  {"service": settings.demo_service,
+                   "lines": [{"ts": l.get("ts"), "line": clean(l.get("line"), 300)} for l in lines]}, untrusted=True)]
+
+
+def metric_history(db: Session, args: dict) -> list[Found]:
+    minutes = _int(args, "minutes", 1, 120, 15)
+    since = now() - timedelta(minutes=minutes)
+    rows = db.scalars(select(MetricSample).where(MetricSample.service == settings.demo_service,
+                                                 MetricSample.ts >= since).order_by(MetricSample.ts)).all()
+    out: dict[str, Any] = {"service": settings.demo_service, "window_minutes": minutes, "samples": len(rows)}
+    for k in ("cpu_percent", "memory_percent", "latency_p95_ms", "error_rate"):
+        vals = [r.data.get(k) for r in rows if isinstance(r.data.get(k), (int, float))]
+        out[k] = ({"min": round(min(vals), 3), "avg": round(sum(vals) / len(vals), 3), "max": round(max(vals), 3),
+                   "last": round(vals[-1], 3)} if vals else None)
+    out["samples_down"] = sum(1 for r in rows if r.data.get("health") == "down")
+    return [Found("metrics", f"Metric summary, last {minutes} min ({len(rows)} samples)", "/monitoring", out)]
+
+
+def recovery_operations(db: Session, args: dict) -> list[Found]:
+    limit = _int(args, "limit", 1, 20, 10)
+    ops = db.scalars(select(RecoveryOperation).order_by(RecoveryOperation.id.desc()).limit(limit)).all()
+    return [Found("operations", f"Recovery operations (last {len(ops)})", "/recovery", {"operations": [
+        {"id": o.id, "incident_id": o.incident_id, "action": o.action, "status": o.status, "requested_by": o.requested_by,
+         "queued_at": iso(o.queued_at), "finished_at": iso(o.finished_at), "error": clean(o.error, 200) if o.error else None}
+        for o in ops]})]
+
+
+def impact_analysis(db: Session, args: dict) -> list[Found]:
+    from app.api.fixora import observe_health
+    from app.impact.analysis import analyse
+
+    status, detail, _ = observe_health(db)
+    a = analyse(status)
+    return [Found("impact", "Dependency impact analysis", "/impact", {
+        "components": [{"id": n.id, "label": n.label, "status": status.get(n.id, "unknown"),
+                        "detail": clean(detail.get(n.id, ""), 200), "criticality": n.criticality} for n in NODES],
+        "summary": a["summary"],
+        "likely_origins": [{"id": o["id"], "rank": o["rank"], "status": o["status"], "score": o["score"],
+                            "affected": [r["id"] for r in o["affected"]], "recommendation": o["recommendation"]}
+                           for o in a["origins"]],
+        "symptoms": a["symptoms"],
+        "no_data": a["unknown"],
+    }, untrusted=True)]
+
+
+def component_detail(db: Session, args: dict) -> list[Found]:
+    from app.api.fixora import impact_node
+
+    node_id = _enum(args, "component", tuple(n.id for n in NODES))
+    d = impact_node(node_id, db)
+    br = d["blast_radius"]
+    return [Found("component", f"Component: {d['node']['label']}", "/impact", {
+        "node": {k: d["node"][k] for k in ("id", "label", "status", "criticality", "customer_facing", "business", "impact_score")}
+        | {"detail": clean(d["node"]["detail"], 200)},
+        "depends_on": [{"id": r["id"], "strength": r["strength"], "status": r["status"]} for r in d["upstream"]],
+        "depended_on_by": [{"id": r["id"], "strength": r["strength"], "status": r["status"]} for r in d["downstream"]],
+        "if_it_failed": {"fails": [r["id"] for r in br["affected"]], "degrades": [r["id"] for r in br["at_risk"]],
+                         "customer_facing": br["customer_facing"], "keeps_working": br["unaffected_healthy"]},
+    }, untrusted=True)]
+
+
+TOOLS: dict[str, Tool] = {t.name: t for t in (
+    Tool("get_system_status", "Current overall health, the monitored service's latest metrics and status, agent "
+         "connection, incident counts and detection thresholds.", {}, system_status),
+    Tool("list_incidents", "List recent incidents, newest first.", {
+        "status": {"type": "string", "enum": ["all", "active", "resolved"], "description": "Which incidents to list."},
+        "limit": {"type": "integer", "description": "How many, 1 to 20."}}, list_incidents, ["status", "limit"]),
+    Tool("get_incident", "Full detail of one incident: signals, latest AI diagnosis, approvals, recovery operations, "
+         "verification results and recent timeline. INC-0007 has incident_id 7.", {
+        "incident_id": {"type": "integer", "description": "Numeric incident id."}}, get_incident, ["incident_id"]),
+    Tool("get_recent_logs", "Most recent log lines of the monitored service.", {
+        "limit": {"type": "integer", "description": "How many lines, 1 to 50."}}, recent_logs, ["limit"]),
+    Tool("get_metric_history", "Min/avg/max/last of CPU, memory, p95 latency and error rate over a recent window.", {
+        "minutes": {"type": "integer", "description": "Window length in minutes, 1 to 120."}}, metric_history, ["minutes"]),
+    Tool("list_recovery_operations", "Recent recovery operations (restart, config rollback, failure injection) and "
+         "their outcomes.", {
+        "limit": {"type": "integer", "description": "How many, 1 to 20."}}, recovery_operations, ["limit"]),
+    Tool("get_impact_analysis", "Dependency map health: which components are unhealthy, the likely origin vs "
+         "symptoms, and the recommended investigation order.", {}, impact_analysis),
+    Tool("get_component", "One component of the dependency map: what it depends on, what depends on it, and what "
+         "would fail if it went down.", {
+        "component": {"type": "string", "enum": [n.id for n in NODES], "description": "Component id."}},
+         component_detail, ["component"]),
+)}
+
+
+def run_tool(db: Session, name: str, args: Any) -> list[Found]:
+    """Run an allowlisted tool with validated arguments. Unknown tools and bad arguments raise ToolInputError."""
+    tool = TOOLS.get(name)
+    if not tool:
+        raise ToolInputError(f"unknown tool {name!r}")
+    if not isinstance(args, dict) or set(args) - set(tool.properties):
+        raise ToolInputError("unexpected arguments")
+    return tool.run(db, args)

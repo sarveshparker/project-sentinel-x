@@ -44,7 +44,8 @@ async def lifespan(app: FastAPI):
             inc.status = "open"  # an investigation was interrupted by a restart
         timeline(db, None, "control_plane_started", "system", f"Sentinel control plane v{VERSION} started")
     missing = [n for n, v in (("OPERATOR_API_KEY", settings.operator_api_key), ("AGENT_TOKEN", settings.agent_token),
-                              ("GEMINI_API_KEY", settings.gemini_api_key)) if not v]
+                              ("GEMINI_API_KEY", settings.gemini_api_key),
+                              ("ANTHROPIC_API_KEY", settings.anthropic_api_key)) if not v]
     if missing:
         log.warning("Not configured: %s (related features fail closed / use fallback)", ", ".join(missing))
     task = asyncio.create_task(supervisor_loop())

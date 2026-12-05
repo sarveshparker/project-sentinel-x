@@ -6,17 +6,20 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.api.deps import RateLimiter, _client
 from app.api.routes import STALE_AFTER_S, _target_status
 from app.config import settings
+from app.copilot import service as copilot
 from app.database import get_db
 from app.impact.analysis import analyse, blast_radius, downstream, impact_score, upstream
 from app.impact.topology import CRITICALITY_WEIGHT, EDGES, NODE_BY_ID, NODES
 from app.incidents.service import get_thresholds, iso, now
 from app.monitoring.store import live
+from app.schemas import CopilotAsk
 
 router = APIRouter(prefix="/api", tags=["advanced intelligence"])
 
@@ -110,3 +113,34 @@ def impact_node(node_id: str, db: Session = Depends(get_db)):
             "downstream": rows(downstream(node_id)), "blast_radius": br,
             "edges": [{"source": e.source, "target": e.target, "kind": e.kind, "strength": e.strength,
                        "evidence": e.evidence} for e in EDGES if node_id in (e.source, e.target)]}
+
+
+# ================================================================ copilot
+# Public and read-only like the rest of the dashboard's GETs, but it can cost money (Claude), so: 8 questions per
+# minute per client IP, plus the daily budget in copilot.service. Over the limit → 429 with Retry-After.
+copilot_limiter = RateLimiter(8)
+
+
+@router.get("/copilot/status")
+def copilot_status():
+    """Whether Claude is configured (never the key), the model, today's AI budget use, and suggested questions."""
+    return copilot.status()
+
+
+@router.post("/copilot/ask")
+def copilot_ask(body: CopilotAsk, request: Request, db: Session = Depends(get_db)):
+    """Answer a question from read-only tools, with citations. Claude when configured, otherwise deterministic."""
+    ip = _client(request)
+    wait = copilot_limiter.retry_after(ip)
+    if wait:
+        raise HTTPException(429, "too many Copilot questions; try again shortly", headers={"Retry-After": str(wait)})
+    copilot_limiter.hit(ip)
+    return copilot.ask(db, body.question, body.conversation_id)
+
+
+@router.get("/copilot/conversations/{conversation_id}")
+def copilot_conversation(conversation_id: str = Path(pattern=r"^[0-9a-f]{32}$"), db: Session = Depends(get_db)):
+    conv = copilot.conversation(db, conversation_id)
+    if not conv:
+        raise HTTPException(404, "conversation not found")
+    return conv

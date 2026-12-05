@@ -6,6 +6,7 @@
 #   OPERATOR_API_KEY → used to sign in on the dashboard
 #   AGENT_TOKEN      → put in the laptop's .env so the agent can connect
 # Add GEMINI_API_KEY later in the Environment tab to switch on Gemini (rule-based until then).
+# Add ANTHROPIC_API_KEY there to answer Copilot questions with Claude (deterministic answers until then).
 # Add DATABASE_URL (PostgreSQL) to keep incident history across restarts.
 services:
   - type: web

@@ -156,3 +156,30 @@ class Setting(Base):
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(80), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON)
+
+
+class CopilotConversation(Base):
+    """A Copilot chat (FIXORA phase 4). The id is a random 128-bit token held by the browser that started it."""
+
+    __tablename__ = "copilot_conversations"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    messages: Mapped[list["CopilotMessage"]] = relationship(
+        back_populates="conversation", cascade="all, delete-orphan", order_by="CopilotMessage.id")
+
+
+class CopilotMessage(Base):
+    __tablename__ = "copilot_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("copilot_conversations.id"), index=True)
+    role: Mapped[str] = mapped_column(String(10))  # user|assistant
+    content: Mapped[str] = mapped_column(Text)
+    engine: Mapped[str | None] = mapped_column(String(80), nullable=True)  # "claude:<model>" or "deterministic"
+    fallback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    citations: Mapped[list] = mapped_column(JSON, default=list)
+    tools: Mapped[list] = mapped_column(JSON, default=list)
+    guardrails: Mapped[dict] = mapped_column(JSON, default=dict)
+    latency_ms: Mapped[float] = mapped_column(Float, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    conversation: Mapped[CopilotConversation] = relationship(back_populates="messages")

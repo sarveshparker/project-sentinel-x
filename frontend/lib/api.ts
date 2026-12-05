@@ -2,6 +2,8 @@
 import type {
   Action,
   AuditEntry,
+  CopilotMessage,
+  CopilotStatus,
   HistoryPoint,
   ImpactGraph,
   ImpactNodeDetail,
@@ -94,6 +96,15 @@ export const api = {
   settings: () => request<SettingsInfo>("/api/settings"),
   impact: () => request<ImpactGraph>("/api/impact"),
   impactNode: (id: string) => request<ImpactNodeDetail>(`/api/impact/${encodeURIComponent(id)}`),
+  copilotStatus: () => request<CopilotStatus>("/api/copilot/status"),
+  copilotConversation: (id: string) =>
+    request<{ id: string; messages: CopilotMessage[] }>(`/api/copilot/conversations/${encodeURIComponent(id)}`),
+  // Read-only, so no operator key: anyone viewing the dashboard can ask (rate-limited on the server).
+  copilotAsk: (question: string, conversationId?: string | null) =>
+    request<{ conversation_id: string; message: CopilotMessage }>("/api/copilot/ask", {
+      method: "POST",
+      body: JSON.stringify({ question, ...(conversationId ? { conversation_id: conversationId } : {}) }),
+    }),
 
   // operator-only (server verifies the key on every call)
   audit: (limit = 50) => request<{ entries: AuditEntry[] }>(`/api/audit?limit=${limit}`, { operator: true }),

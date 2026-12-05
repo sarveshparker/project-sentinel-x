@@ -9,6 +9,7 @@ import {
   FlaskConical,
   History,
   LayoutDashboard,
+  MessagesSquare,
   Network,
   type LucideIcon,
   Settings,
@@ -35,6 +36,7 @@ const ICON: Record<(typeof NAV)[number]["href"], LucideIcon> = {
   "/lab": FlaskConical,
   "/history": History,
   "/impact": Network,
+  "/copilot": MessagesSquare,
   "/settings": Settings,
 };
 

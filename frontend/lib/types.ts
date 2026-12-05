@@ -350,3 +350,40 @@ export interface ImpactNodeDetail {
   blast_radius: BlastRadius;
   edges: ImpactEdge[];
 }
+
+// ---------------------------------------------------------------- copilot (FIXORA phase 4)
+export interface CopilotCitation {
+  ref: string; // C1, C2 … as cited in the answer text
+  kind: string;
+  label: string;
+  link: string; // dashboard page that shows the same data
+  cited: boolean;
+}
+
+export interface CopilotMessage {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  engine: string | null; // "claude:<model>" or "deterministic"
+  fallback_reason: string | null;
+  citations: CopilotCitation[];
+  tools: { name: string; args: Record<string, unknown>; ok: boolean; error?: string }[];
+  guardrails: {
+    citations_valid?: string[];
+    citations_removed?: string[];
+    uncited?: boolean;
+    action_claim_flagged?: boolean;
+    evidence_items?: number;
+  };
+  latency_ms: number;
+  created_at: string;
+}
+
+export interface CopilotStatus {
+  llm_configured: boolean;
+  provider: string;
+  model: string;
+  daily_budget: { used: number; limit: number };
+  read_only: boolean;
+  suggestions: string[];
+}

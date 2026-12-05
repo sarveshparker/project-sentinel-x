@@ -90,3 +90,9 @@ class ThresholdUpdate(BaseModel):
     zscore: float | None = Field(default=None, ge=1, le=20)
     verify_samples: int | None = Field(default=None, ge=1, le=30)
     verify_timeout_s: int | None = Field(default=None, ge=10, le=600)
+
+
+class CopilotAsk(BaseModel):
+    """A Copilot question (FIXORA phase 4). Read-only: nothing in it can change system state."""
+    question: str = Field(min_length=1, max_length=500)
+    conversation_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")

@@ -59,3 +59,65 @@ is unhealthy) from *symptoms* (unhealthy because a provider is), and ranks origi
 
 **Next**: Phase 4, Copilot with Claude (read-only tools, cited evidence, deterministic fallback when
 `ANTHROPIC_API_KEY` is not set).
+
+## Phase 4: Copilot (questions in plain English, answered from Sentinel's own data)
+
+**What it does.** A new page, `/copilot`, where anyone viewing the dashboard can ask questions such as "What is
+happening right now?", "Why did INC-0008 happen?" or "What breaks if the payments provider goes down?". Every answer
+cites the data it used (`[C1]` chips that link to the page showing the same data) and lists the tools it ran. The
+conversation is kept for the browser tab (7 days on the server).
+
+**Two engines, same data.**
+- **Claude** (`claude-opus-5-5` by default, `COPILOT_MODEL` to change) when `ANTHROPIC_API_KEY` is set on the backend.
+  It runs a bounded tool loop (at most 4 model calls and 8 tool runs per question, effort `low`), with Anthropic's
+  server-side refusal fallback switched on.
+- **Deterministic** when there is no key, when today's AI budget is used up, or when Claude fails or declines. It
+  picks tools by keyword and writes the answer from templates, still with citations. The page says which engine
+  answered and why.
+
+**Safety.**
+- Eight tools, all read-only: system status, incident list, incident detail, recent logs, metric history, recovery
+  operations, impact analysis, one component. There is no tool that approves, recovers, injects or runs anything;
+  asking it to act gets an explanation of the operator approval workflow. A test checks that nothing is queued.
+- Tool arguments are validated (strict schemas on Claude's side, checked again on ours); unknown tools are refused.
+- Tool results reach Claude labelled as untrusted data; the system prompt forbids following instructions inside
+  them. Log lines are stripped of control characters and length-limited.
+- After every answer: citations to data that was never read are removed and flagged; uncited answers are flagged;
+  any claim of having performed an action gets a correction appended.
+- Cost and abuse limits: 8 questions per minute per client IP (429 after), at most `COPILOT_DAILY_LLM_LIMIT` (default
+  100) Claude answers per day, then deterministic. The key is only read from the environment and never returned.
+
+**Files created**
+- `backend/app/copilot/__init__.py`, `tools.py`, `deterministic.py`, `claude.py`, `service.py`
+- `backend/tests/test_copilot.py` (18 tests; Claude replaced by a scripted fake, so no API calls)
+- `frontend/app/copilot/layout.tsx`, `page.tsx`
+
+**Files modified**
+- `backend/app/api/fixora.py` (3 endpoints), `schemas.py` (`CopilotAsk`), `config.py` (Copilot settings),
+  `database/models.py` (2 tables), `main.py` (startup notice when the key is missing), `requirements.txt` (`anthropic`)
+- `frontend/lib/nav.ts`, `components/Shell.tsx` (Copilot in Advanced intelligence), `lib/api.ts`, `lib/types.ts`
+- `.env.example`, `render.yaml` (comment only), `docs/DEPLOYMENT.md`, `docs/API.md`
+
+**APIs added**: `GET /api/copilot/status`, `POST /api/copilot/ask`, `GET /api/copilot/conversations/{id}`.
+
+**Database changes**: two new tables, `copilot_conversations` and `copilot_messages`, created automatically at
+startup. No existing table is changed.
+
+**Tests**
+- Backend: 114 passed, 1 skipped (Phase 3 ended at 96; +18 Copilot tests).
+- Frontend: ESLint clean, TypeScript clean, production build succeeds (`/copilot` prerendered).
+- Browser (local, no Anthropic key, so the deterministic engine): asked the payments what-if (answer with a
+  citation chip, evidence link and "answered without AI" note); asked "Restart the container now" (declined with the
+  workflow explained; no recovery operation was created); reloaded and the conversation came back; checked at
+  phone width. Found and fixed a hydration mismatch in the conversation restore.
+- **Not tested: a real Claude answer.** No `ANTHROPIC_API_KEY` is configured, so the Claude path is covered only by
+  the tests with a scripted fake client. Check it once you add the key.
+
+**Known limitations**
+- The rate limit and daily budget are kept in memory per process: they reset when the backend restarts.
+- The deterministic engine understands a fixed set of keywords; unusual questions get the overview plus a hint.
+- Anyone who has a conversation id can read that conversation. The id is random and only stored in the tab that
+  started it, but don't paste secrets into the Copilot.
+
+**Next**: Phase 5, rollback of a bad deployment (real demo-app versions, regression detection, approval-gated
+rollback with verification).

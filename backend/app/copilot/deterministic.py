@@ -1,0 +1,200 @@
+"""Deterministic Copilot: answers from the same read-only tools without any AI model.
+
+Used when ANTHROPIC_API_KEY is not set, when the daily AI budget is used up, and whenever the Claude call fails.
+It picks tools by keyword, then writes the answer from templates, so every sentence states a value that came from a
+tool result and cites it. It never guesses: if a question is outside what the tools cover, it says so.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from app.impact.topology import NODES
+
+# Questions that ask the Copilot to DO something. It cannot; it explains where an operator does it instead.
+ACTION_RE = re.compile(
+    r"^\s*(?:please\s+|pls\s+|can you\s+|could you\s+|would you\s+|go ahead and\s+)?"
+    r"(restart|reboot|roll ?back|revert|approve|reject|recover|fix|heal|inject|deploy|run|execute|kill|stop|"
+    r"start|delete|remove|scale|shut ?down|apply|trigger)\b",
+    re.I,
+)
+INCIDENT_RE = re.compile(r"\bINC-?0*(\d{1,7})\b|\bincident\s*#?\s*(\d{1,7})\b", re.I)
+
+CAN_NOT_ACT = (
+    "I can only read data; I cannot restart, roll back, approve or change anything. "
+    "To act, an operator signs in and uses the Recovery Centre: the AI diagnosis recommends an allowlisted action, "
+    "the operator approves it, the recovery agent runs it and Sentinel verifies the result."
+)
+
+HELP = (
+    "I can answer from live status, incidents and their diagnoses, recent logs, metric history, recovery operations "
+    "and the dependency map. Try: \"What is happening right now?\", \"Why did INC-0003 happen?\", "
+    "\"What breaks if the payments provider goes down?\""
+)
+
+
+def is_action_request(question: str) -> bool:
+    return bool(ACTION_RE.search(question))
+
+
+def plan(question: str) -> list[tuple[str, dict[str, Any]]]:
+    """Which read-only tools to run for a question (deterministic keyword routing)."""
+    q = question.lower()
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    def add(name: str, **args: Any) -> None:
+        if (name, args) not in calls:
+            calls.append((name, args))
+
+    m = INCIDENT_RE.search(question)
+    if m:
+        add("get_incident", incident_id=int(m.group(1) or m.group(2)))
+    for n in NODES:
+        names = {n.id, n.id.replace("-", " "), n.label.lower()}
+        if any(x in q for x in names) and n.id != "shopfront-api":
+            add("get_component", component=n.id)
+    component_asked = any(c[0] == "get_component" for c in calls)
+    # A what-if about one component is answered by that component; the current-state analysis only when asked for.
+    if re.search(r"origin|root cause|first|currently|right now|cascade", q) or (
+            not component_asked and re.search(r"impact|depend|blast|affect|break|downstream|upstream", q)):
+        add("get_impact_analysis")
+    if re.search(r"\blogs?\b|exception|stack ?trace|traceback", q):
+        add("get_recent_logs", limit=25)
+    if re.search(r"cpu|memory|latency|slow|error rate|metric|trend|spike|p95|throughput|load", q):
+        add("get_metric_history", minutes=15)
+    if re.search(r"recover|restart|roll ?back|operation|verif|attempt|action", q):
+        add("list_recovery_operations", limit=5)
+    if re.search(r"incident|alert|outage|happen|history|resolved|open|active|mttr", q) and not m:
+        status = "active" if re.search(r"active|open|current|now|ongoing", q) else "all"
+        add("list_incidents", status=status, limit=8)
+    if not calls or re.search(r"status|health|happening|going on|overview|summary|right now", q):
+        calls.insert(0, ("get_system_status", {}))
+        if not any(c[0] == "list_incidents" for c in calls):
+            add("list_incidents", status="active", limit=5)
+    return calls[:5]
+
+
+def _pct(v: Any) -> str:
+    return "n/a" if v is None else f"{v * 100:.1f}%"
+
+
+def _num(v: Any, unit: str = "") -> str:
+    return "n/a" if v is None else f"{v:.0f}{unit}" if isinstance(v, (int, float)) else str(v)
+
+
+def _status(d: dict, ref: str) -> list[str]:
+    t, s = d["target"], d["target"]["latest_sample"]
+    agent = "online" if d["agent"]["online"] else "offline (no fresh telemetry)"
+    return [
+        f"Overall status is **{d['overall']['status']}**: {d['overall']['reason']} [{ref}].",
+        f"{t['service']} is {t['status']} ({t['reason']}); p95 latency {_num(s.get('latency_p95_ms'), ' ms')}, "
+        f"error rate {_pct(s.get('error_rate'))}, CPU {_num(s.get('cpu_percent'), '%')}, memory "
+        f"{_num(s.get('memory_percent'), '%')} [{ref}].",
+        f"The recovery agent is {agent}; {d['incidents']['active']} active incident(s), "
+        f"{d['incidents']['recovered']} recovered so far [{ref}].",
+    ]
+
+
+def _incidents(d: dict, ref: str) -> list[str]:
+    if not d["incidents"]:
+        return [f"There are no {'active ' if d['status_filter'] == 'active' else ''}incidents [{ref}]."]
+    lines = [f"{'Active' if d['status_filter'] == 'active' else 'Recent'} incidents [{ref}]:"]
+    for i in d["incidents"][:6]:
+        lines.append(f"- {i['code']} · {i['severity']} · {i['status']}: {i['title']}")
+    return lines
+
+
+def _incident(d: dict, ref: str) -> list[str]:
+    out = [f"{d['code']} ({d['title']}) is **{d['status']}**, severity {d['severity']} [{ref}]."]
+    diag = d.get("diagnosis")
+    if diag:
+        conf = f", confidence {diag['confidence']:.0%}" if isinstance(diag.get("confidence"), (int, float)) else ""
+        out.append(f"Diagnosis ({diag['engine']}): {diag.get('probable_root_cause') or diag.get('summary')} "
+                   f"Recommended action: {diag.get('recommended_action')}{conf} [{ref}].")
+    elif d.get("root_cause"):
+        out.append(f"Root cause: {d['root_cause']} [{ref}].")
+    else:
+        out.append(f"It has not been diagnosed yet [{ref}].")
+    if d["operations"]:
+        o = d["operations"][-1]
+        out.append(f"Latest recovery operation: {o['action']} → {o['status']}" + (f" ({o['error']})" if o.get("error") else "") + f" [{ref}].")
+    if d["verifications"]:
+        v = d["verifications"][-1]
+        out.append(f"Verification {v['status']}" + (f": {v['reason']}" if v.get("reason") else "") + f" [{ref}].")
+    return out
+
+
+def _logs(d: dict, ref: str) -> list[str]:
+    lines = d["lines"]
+    if not lines:
+        return [f"No log lines have been received from {d['service']} [{ref}]."]
+    bad = [l for l in lines if re.search(r"error|exception|fail|timeout|critical", l["line"], re.I)]
+    out = [f"{len(lines)} recent log lines from {d['service']}; {len(bad)} mention an error or failure [{ref}]."]
+    if bad:
+        out.append(f"Most recent: `{bad[-1]['line'][:200]}` [{ref}].")
+    return out
+
+
+def _metrics(d: dict, ref: str) -> list[str]:
+    if not d["samples"]:
+        return [f"No metric samples were stored in the last {d['window_minutes']} minutes [{ref}]."]
+    parts = []
+    for k, label, f in (("latency_p95_ms", "p95 latency", lambda v: _num(v, " ms")), ("error_rate", "error rate", _pct),
+                        ("cpu_percent", "CPU", lambda v: _num(v, "%")), ("memory_percent", "memory", lambda v: _num(v, "%"))):
+        s = d.get(k)
+        if s:
+            parts.append(f"{label} avg {f(s['avg'])}, max {f(s['max'])}, now {f(s['last'])}")
+    return [f"Over the last {d['window_minutes']} min ({d['samples']} samples): " + "; ".join(parts) + f" [{ref}]."]
+
+
+def _operations(d: dict, ref: str) -> list[str]:
+    ops = d["operations"]
+    if not ops:
+        return [f"No recovery operations have run yet [{ref}]."]
+    out = [f"Recent recovery operations [{ref}]:"]
+    for o in ops[:5]:
+        inc = f" for INC-{o['incident_id']:04d}" if o.get("incident_id") else ""
+        out.append(f"- #{o['id']} {o['action']}{inc}: {o['status']}" + (f" ({o['error']})" if o.get("error") else ""))
+    return out
+
+
+def _impact(d: dict, ref: str) -> list[str]:
+    out = [f"{d['summary']} [{ref}]"]
+    for o in d["likely_origins"][:3]:
+        out.append(f"{o['rank']}. {o['recommendation']} [{ref}]")
+    return out
+
+
+def _component(d: dict, ref: str) -> list[str]:
+    n, f = d["node"], d["if_it_failed"]
+    out = [f"{n['label']} is {n['status']} ({n['detail']}) [{ref}]."]
+    if f["fails"] or f["degrades"]:
+        out.append(f"If it failed: {', '.join(f['fails']) or 'nothing else'} would fail"
+                   + (f" and {', '.join(f['degrades'])} would degrade" if f["degrades"] else "")
+                   + ("; customers would notice" if f["customer_facing"] else "") + f" [{ref}].")
+    else:
+        out.append(f"No other component depends on it [{ref}].")
+    if f["keeps_working"]:
+        out.append(f"Still working in that case: {', '.join(f['keeps_working'])} [{ref}].")
+    return out
+
+
+WRITERS = {"status": _status, "incidents": _incidents, "incident": _incident, "logs": _logs, "metrics": _metrics,
+           "operations": _operations, "impact": _impact, "component": _component}
+
+
+def compose(question: str, items: list[dict], errors: list[str]) -> str:
+    """Write the answer from evidence items ({ref, kind, data}) only."""
+    parts: list[str] = []
+    if is_action_request(question):
+        parts.append(CAN_NOT_ACT)
+    for it in items:
+        w = WRITERS.get(it["kind"])
+        if w:
+            parts.append("\n".join(w(it["data"], it["ref"])))
+    for e in errors:
+        parts.append(f"I could not read that: {e}.")
+    if not items and not errors:
+        parts.append("I have no data that answers this.")
+    parts.append(HELP if not items else "")
+    return "\n\n".join(p for p in parts if p).strip()

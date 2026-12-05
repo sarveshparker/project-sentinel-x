@@ -52,6 +52,12 @@ class Settings:
         default_factory=lambda: _list("GEMINI_MODELS", "gemini-flash-latest,gemini-2.5-flash,gemini-2.5-flash-lite")
     )
     ai_timeout_s: float = float(os.getenv("AI_TIMEOUT_S", "25"))
+    # Copilot (FIXORA phase 4): Claude via the Anthropic API. Unset key → deterministic answers from the same evidence.
+    anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
+    copilot_model: str = os.getenv("COPILOT_MODEL", "claude-opus-5-5")
+    copilot_timeout_s: float = float(os.getenv("COPILOT_TIMEOUT_S", "60"))
+    # Cost guard: at most this many Claude-backed answers per UTC day (in memory, per process); then deterministic.
+    copilot_daily_llm_limit: int = int(os.getenv("COPILOT_DAILY_LLM_LIMIT", "100"))
 
     # --- the single service Sentinel is authorised to recover
     demo_service: str = os.getenv("DEMO_SERVICE", "shopfront-api")
