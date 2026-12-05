@@ -90,7 +90,7 @@ def test_SX006_job_that_never_ran_does_not_block_the_same_action(client, monkeyp
 def test_SX008_denied_approval_is_kept_in_the_audit_log(client):
     inc = open_cpu_incident(client)
     assert approve(client, inc["id"], "docker rm -f everything").status_code == 400
-    audit = client.get("/api/audit").json()["entries"]
+    audit = client.get("/api/audit", headers=OP).json()["entries"]
     assert any(a["action"] == "approve" and a["outcome"] == "denied" for a in audit)
 
 

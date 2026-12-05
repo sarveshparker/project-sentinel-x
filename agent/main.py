@@ -18,7 +18,6 @@ from __future__ import annotations
 import logging
 import os
 import signal
-import socket
 import subprocess
 import sys
 import threading
@@ -42,7 +41,8 @@ CHAOS_TOKEN = os.getenv("CHAOS_TOKEN", "")
 EXECUTOR = os.getenv("EXECUTOR", "auto")  # auto | docker | process
 DEMO_APP_URL = os.getenv("DEMO_APP_URL", "http://127.0.0.1:8001").rstrip("/")
 PROMETHEUS_URL = os.getenv("PROMETHEUS_URL", "").rstrip("/")
-AGENT_ID = os.getenv("AGENT_ID", f"agent@{socket.gethostname().split('.')[0]}")
+# SEC-002: a fixed default, not the machine's hostname (agent ids are shown in the dashboard and audit log).
+AGENT_ID = os.getenv("AGENT_ID", "demo-agent")[:80]
 SERVICE = "shopfront-api"
 INTERVAL_S = 2.0
 TRAFFIC_RPS = float(os.getenv("TRAFFIC_RPS", "6"))

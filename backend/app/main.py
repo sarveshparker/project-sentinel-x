@@ -57,7 +57,43 @@ app = FastAPI(
     description="Autonomous AI Site Reliability Engineer: detect → investigate → diagnose → recommend → "
                 "approve → execute → verify → record.",
     lifespan=lifespan,
+    # SEC-003: no interactive docs or schema in production (docs/API.md is the reference there).
+    docs_url=None if settings.environment == "production" else "/docs",
+    redoc_url=None if settings.environment == "production" else "/redoc",
+    openapi_url=None if settings.environment == "production" else "/openapi.json",
 )
+
+
+class SecurityHeadersMiddleware:
+    """SEC-005: baseline security headers on every response; API data is never cached.
+    Plain ASGI (not BaseHTTPMiddleware) so responses are not re-wrapped or re-scheduled."""
+
+    HEADERS = [(b"x-content-type-options", b"nosniff"),
+               (b"strict-transport-security", b"max-age=63072000; includeSubDomains"),
+               (b"x-frame-options", b"DENY")]
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        is_api = scope["path"].startswith("/api")
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = [(k, v) for k, v in message.get("headers", []) if not (is_api and k.lower() == b"cache-control")]
+                present = {k.lower() for k, _ in headers}
+                headers += [(k, v) for k, v in self.HEADERS if k not in present]
+                if is_api:
+                    headers.append((b"cache-control", b"no-store"))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

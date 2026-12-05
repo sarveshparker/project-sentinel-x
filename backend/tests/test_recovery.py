@@ -26,7 +26,7 @@ def test_operator_endpoints_reject_missing_or_wrong_key(client):
     assert approve(client, inc["id"], key={}).status_code == 401
     assert approve(client, inc["id"], key={"X-Operator-Key": "nope"}).status_code == 401
     assert client.post("/api/demo/inject-failure", json={"scenario": "cpu_hog"}).status_code == 401
-    audit = client.get("/api/audit").json()["entries"]
+    audit = client.get("/api/audit", headers=OP).json()["entries"]
     assert any(a["outcome"] == "denied" and a["action"] == "operator_auth" for a in audit)
 
 

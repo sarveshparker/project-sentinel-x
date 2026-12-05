@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.anomaly.detector import detector  # noqa: E402
+from app.api.deps import failed_auth_limiter, verify_limiter  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database import engine, init_db  # noqa: E402
 from app.database.models import Base  # noqa: E402
@@ -39,6 +40,8 @@ def client():
     init_db()
     detector.reset()
     live.reset()
+    verify_limiter.reset()
+    failed_auth_limiter.reset()
     ingest_mod._clean_streak.clear()
     with TestClient(app) as c:
         yield c

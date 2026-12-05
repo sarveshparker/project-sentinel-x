@@ -74,7 +74,7 @@ def test_known_root_cause(client, name):
 def test_audit_ip_is_taken_from_proxy_and_masked(client):
     client.post("/api/incidents/1/recover", headers={"X-Operator-Key": "bad",
                                                     "X-Forwarded-For": "6.6.6.6, 203.0.113.77"})
-    actors = [e["actor"] for e in client.get("/api/audit").json()["entries"] if e["action"] == "operator_auth"]
+    actors = [e["actor"] for e in client.get("/api/audit", headers=OP).json()["entries"] if e["action"] == "operator_auth"]
     assert actors == ["ip:203.0.113.x"]  # proxy-appended address, last octet hidden; forged 6.6.6.6 ignored
 
 
@@ -88,7 +88,7 @@ def test_SX016_edge_client_ip_header_wins_on_render(client, monkeypatch):
     monkeypatch.setattr(settings, "client_ip_header", "cf-connecting-ip")
     client.post("/api/incidents/1/recover", headers={"X-Operator-Key": "bad", "CF-Connecting-IP": "198.51.100.23",
                                                     "X-Forwarded-For": "6.6.6.6, 198.51.100.23, 104.22.17.40, 10.21.1.5"})
-    actors = [e["actor"] for e in client.get("/api/audit").json()["entries"] if e["action"] == "operator_auth"]
+    actors = [e["actor"] for e in client.get("/api/audit", headers=OP).json()["entries"] if e["action"] == "operator_auth"]
     assert actors == ["ip:198.51.100.x"]
 
 
@@ -97,5 +97,5 @@ def test_SX016_edge_header_is_ignored_when_not_configured(client, monkeypatch):
     from app.config import settings
     monkeypatch.setattr(settings, "client_ip_header", "")
     client.post("/api/incidents/1/recover", headers={"X-Operator-Key": "bad", "CF-Connecting-IP": "6.6.6.6"})
-    actors = [e["actor"] for e in client.get("/api/audit").json()["entries"] if e["action"] == "operator_auth"]
+    actors = [e["actor"] for e in client.get("/api/audit", headers=OP).json()["entries"] if e["action"] == "operator_auth"]
     assert actors and "6.6.6" not in actors[0]

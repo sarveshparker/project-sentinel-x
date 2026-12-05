@@ -1,9 +1,10 @@
-"""REST API. Public GETs are read-only; every state change needs the operator key or the agent token.
+"""REST API. Public GETs are read-only (the audit log needs the operator key); every state change needs the operator
+key or the agent token.
 Full reference: docs/API.md (and live OpenAPI docs at /docs)."""
 from __future__ import annotations
 
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.ai.investigator import ai_status, start_investigation
 from app.ai.schema import EXECUTABLE_ACTIONS
 from app.anomaly.detector import detector
-from app.api.deps import require_agent, require_operator
+from app.api.deps import limit_verify, require_agent, require_operator
 from app.config import settings
 from app.database import get_db, unit_of_work
 from app.database.models import AuditLog, Incident, MetricSample, RecoveryOperation, TimelineEvent
@@ -148,12 +149,17 @@ def metrics(db: Session = Depends(get_db)):
 
 @router.get("/api/metrics/history", tags=["monitoring"])
 def metrics_history(service: str = Query(default=None), minutes: int = Query(default=10, ge=1, le=120),
+                    since: datetime | None = Query(default=None, description="only points newer than this ISO time"),
                     db: Session = Depends(get_db)):
     service = service or settings.demo_service
-    rows = db.scalars(select(MetricSample).where(
-        MetricSample.service == service, MetricSample.ts >= now() - timedelta(minutes=minutes)
-    ).order_by(MetricSample.ts)).all()
-    step = max(1, len(rows) // 300)
+    start = now() - timedelta(minutes=minutes)
+    q = select(MetricSample).where(MetricSample.service == service, MetricSample.ts >= start)
+    if since is not None:
+        # Incremental polling (API-001): the client already has everything up to `since`.
+        since = since.astimezone(timezone.utc) if since.tzinfo else since.replace(tzinfo=timezone.utc)
+        q = q.where(MetricSample.ts > since)
+    rows = db.scalars(q.order_by(MetricSample.ts)).all()
+    step = 1 if since is not None else max(1, len(rows) // 300)
     keys = ("cpu_percent", "memory_percent", "memory_mb", "latency_p50_ms", "latency_p95_ms", "error_rate",
             "request_rate", "health")
     return {"service": service, "points": [
@@ -293,14 +299,15 @@ def operations(limit: int = Query(default=50, ge=1, le=500), db: Session = Depen
 
 
 @router.get("/api/audit", tags=["recovery"])
-def audit_log(limit: int = Query(default=50, ge=1, le=500), db: Session = Depends(get_db)):
+def audit_log(limit: int = Query(default=50, ge=1, le=500), actor: str = Depends(require_operator),
+              db: Session = Depends(get_db)):
     rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)).all()
     return {"entries": [{"id": r.id, "ts": iso(r.ts), "actor": _mask_ip(r.actor), "action": r.action, "target": r.target,
                          "outcome": r.outcome, "detail": r.detail} for r in rows]}
 
 
 def _mask_ip(actor: str) -> str:
-    """The audit API is public: show the network, not the full address of whoever failed to authenticate."""
+    """Defence in depth (the audit API needs the operator key since SEC-002): show the network, not the full address of whoever failed to authenticate."""
     if not actor.startswith("ip:"):
         return actor
     ip = actor[3:]
@@ -320,7 +327,7 @@ def inject_failure(body: InjectFailureRequest, actor: str = Depends(require_oper
                 "note": "Controlled demo failure — executed by the local agent on the demo application only"}
 
 
-@router.post("/api/auth/verify", tags=["status"])
+@router.post("/api/auth/verify", tags=["status"], dependencies=[Depends(limit_verify)])
 def verify_operator(actor: str = Depends(require_operator)):
     return {"ok": True}
 
