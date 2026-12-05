@@ -46,6 +46,36 @@ docker compose up -d --build          # demo app + Prometheus
 .venv/bin/python agent/main.py        # watch for "agent … → control plane https://…"
 ```
 
+### Optional: keep incident history (PostgreSQL)
+
+Render's free web service has an ephemeral disk, so the default SQLite file is wiped on every redeploy or sleep.
+To keep history, create a PostgreSQL database (any provider: Neon or Supabase free tiers, or Render Postgres) and
+set its connection string as `DATABASE_URL` on the Render service. `postgres://` and `postgresql://` URLs both work;
+add `?sslmode=require` if the provider asks for it. The control plane creates its tables on start (safe to repeat).
+Leave `DATABASE_URL` empty to stay on SQLite. To run the backend tests against a throwaway Postgres database:
+`TEST_DATABASE_URL=postgresql://… ../.venv/bin/python -m pytest -q` (all tables in it are dropped and recreated).
+
+### Optional: run the agent off the laptop (one container)
+
+`Dockerfile.agent` packages the agent and the demo app together. The agent runs in process mode and supervises the
+demo app as a child process on `127.0.0.1:8001` inside the container. It needs only outbound HTTPS to the backend
+and opens no port.
+
+```bash
+docker build -f Dockerfile.agent -t sentinel-agent .
+docker run -d --name sentinel-agent --restart unless-stopped \
+  -e SENTINEL_API_URL=https://sentinel-x-backend-mw7y.onrender.com \
+  -e AGENT_TOKEN=<the Render AGENT_TOKEN> \
+  -e AGENT_ID=cloud-agent \
+  sentinel-agent
+```
+
+`CHAOS_TOKEN` is optional (a random one is generated per start, since it is only used inside the container).
+Host it anywhere that runs a long-lived container without an inbound port: a small VM, Fly.io, Railway, or a Render
+**Background Worker** (no free plan on Render; not added to `render.yaml`). Stop the laptop agent first so only one
+agent reports. Resource numbers then describe the container, and restarts restart the demo process (labelled
+`executor=process`).
+
 ## 4. Verify (do not skip)
 
 - [ ] `https://<render>/health` returns `ok`
@@ -62,6 +92,6 @@ docker compose up -d --build          # demo app + Prometheus
 | CORS error in the console | `CORS_ORIGINS` on Render must exactly equal the Vercel origin (scheme + host, no trailing slash) |
 | Agent logs `401` | `AGENT_TOKEN` differs between laptop `.env` and Render |
 | Agent says *falling back to PROCESS executor* | Docker Desktop is not running, or `docker compose up` was not run |
-| Incident history disappeared | Render free tier has an ephemeral disk. Expected after a redeploy or sleep |
+| Incident history disappeared | Render free tier has an ephemeral disk. Expected after a redeploy or sleep, unless `DATABASE_URL` points to PostgreSQL |
 
 Before presenting: open the Vercel URL **2 minutes early** so Render wakes up, and keep the agent running.

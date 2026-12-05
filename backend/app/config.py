@@ -13,6 +13,16 @@ load_dotenv(BACKEND_DIR.parent / ".env", override=False)
 load_dotenv(BACKEND_DIR / ".env", override=False)
 
 
+def normalize_database_url(url: str) -> str:
+    """DB-001: accept the URL forms hosting providers hand out. postgres:// and postgresql:// (no driver) are
+    mapped to SQLAlchemy's psycopg 3 driver; empty means the local SQLite file; anything else (sqlite:///…, postgresql+psycopg://…) is unchanged."""
+    url = url.strip() or f"sqlite:///{BACKEND_DIR / 'sentinel.db'}"
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def _list(name: str, default: str) -> list[str]:
     return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
 
@@ -20,7 +30,9 @@ def _list(name: str, default: str) -> list[str]:
 @dataclass
 class Settings:
     environment: str = os.getenv("ENVIRONMENT", "development")
-    database_url: str = os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'sentinel.db'}")
+    # Unset or empty → local SQLite file (the default for development and tests). A postgres:// URL (e.g. from a
+    # managed database) switches the control plane to PostgreSQL so incident history survives restarts.
+    database_url: str = normalize_database_url(os.getenv("DATABASE_URL") or "")
     cors_origins: list[str] = field(
         default_factory=lambda: _list("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
     )

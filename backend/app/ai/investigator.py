@@ -61,7 +61,7 @@ def investigate(incident_id: int, trigger: str) -> None:
         run = inc.investigation_runs
         bundle = build_bundle(db, inc)
         for item in bundle.items:
-            db.add(Evidence(incident_id=inc.id, run=run, ref=item["ref"], kind=item["kind"], label=item["label"],
+            db.add(Evidence(incident_id=inc.id, run=run, ref=item["ref"], kind=item["kind"], label=item["label"][:200],
                             content=item["content"], data=item["data"]))
         thresholds = get_thresholds(db)
         timeline(db, inc.id, "investigation_started", "ai",

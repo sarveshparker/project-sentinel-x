@@ -81,8 +81,9 @@ def test_SX006_job_that_never_ran_does_not_block_the_same_action(client, monkeyp
         op.queued_at = op.queued_at - timedelta(seconds=600)
     for x in supervisor_tick():
         start_investigation(x, "test", background=False)
+    # >= 2: the app's own 2 s supervisor loop may also pick up the timed-out job and add a third diagnosis.
     d = wait_for(lambda: (x := client.get(f"/api/incidents/{iid}").json())["status"] == "awaiting_approval"
-                 and len(x["diagnoses"]) == 2 and x)
+                 and len(x["diagnoses"]) >= 2 and x)
     assert d["diagnosis"]["recommended_action"] == "restart_container"
     assert approve(client, iid).status_code == 200
 

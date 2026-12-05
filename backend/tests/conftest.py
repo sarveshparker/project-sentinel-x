@@ -10,7 +10,9 @@ from pathlib import Path
 import pytest
 
 _tmp = tempfile.mkdtemp(prefix="sentinel-test-")
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
+# Set TEST_DATABASE_URL to a throwaway PostgreSQL database to run the whole suite against Postgres (its tables are
+# dropped and recreated for every test). Otherwise an isolated SQLite file is used.
+os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or f"sqlite:///{_tmp}/test.db"
 os.environ["OPERATOR_API_KEY"] = "test-operator-key"
 os.environ["AGENT_TOKEN"] = "test-agent-token"
 os.environ["GEMINI_API_KEY"] = ""  # rule-based unless a test opts in

@@ -1,0 +1,7 @@
+# Build context for Dockerfile.agent: only agent/, demo-app/ and the entrypoint are needed.
+*
+!agent/main.py
+!agent/requirements.txt
+!demo-app/main.py
+!demo-app/requirements.txt
+!scripts/agent-entrypoint.sh

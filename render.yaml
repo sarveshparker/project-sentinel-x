@@ -6,6 +6,7 @@
 #   OPERATOR_API_KEY → used to sign in on the dashboard
 #   AGENT_TOKEN      → put in the laptop's .env so the agent can connect
 # Add GEMINI_API_KEY later in the Environment tab to switch on Gemini (rule-based until then).
+# Add DATABASE_URL (PostgreSQL) to keep incident history across restarts.
 services:
   - type: web
     name: sentinel-x-backend
@@ -29,3 +30,7 @@ services:
         generateValue: true
       - key: AGENT_TOKEN
         generateValue: true
+      # Optional PostgreSQL connection string (postgres://…), e.g. a free Neon/Supabase database or Render Postgres.
+      # Leave empty to keep the SQLite file on the ephemeral disk (history resets on redeploy/sleep).
+      - key: DATABASE_URL
+        sync: false

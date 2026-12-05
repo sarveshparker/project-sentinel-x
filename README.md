@@ -115,6 +115,8 @@ Beginner-friendly step-by-step guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). 
   `AGENT_TOKEN`, `GEMINI_API_KEY`, and `CORS_ORIGINS` in the dashboard. Verify with `curl https://<app>.onrender.com/health`.
 - **Frontend → Vercel**: import the repo with **Root Directory = `frontend`** and set `NEXT_PUBLIC_API_URL=https://<app>.onrender.com`.
 - **Agent → your laptop**: in `.env`, set `SENTINEL_API_URL=https://<app>.onrender.com` and the same `AGENT_TOKEN`, then run `.venv/bin/python agent/main.py`.
+  Or run agent + demo app in one container anywhere with `Dockerfile.agent` (see the deployment guide).
+- **History**: optional `DATABASE_URL` (PostgreSQL) keeps incidents across Render restarts.
 
 The cloud backend never touches Docker. The agent connects outbound and runs only approved, allowlisted jobs.
 
@@ -135,6 +137,6 @@ Built with the help of AI coding tools (Claude Code), as the event rules permit.
 
 ## Honest limitations
 
-- Render's free tier sleeps after 15 min idle (~50 s cold start) and its disk is ephemeral, so SQLite history resets on redeploy. Postgres via `DATABASE_URL` is the upgrade path.
+- Render's free tier sleeps after 15 min idle (~50 s cold start) and its disk is ephemeral, so SQLite history resets on redeploy. Set `DATABASE_URL` to a PostgreSQL database to keep it (see docs/DEPLOYMENT.md).
 - One monitored service and two recovery actions, on purpose: the allowlist is the safety model.
 - Failure scenarios are injected deliberately, and the dashboard labels them as demo controls.

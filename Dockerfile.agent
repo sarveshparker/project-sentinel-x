@@ -1,0 +1,36 @@
+# DEV-001: the recovery agent and the demo application in ONE container (process executor), so the demo can run
+# on any Docker host instead of a laptop. The agent only makes outbound HTTPS calls to the control plane; it opens
+# no port. The demo app listens on 127.0.0.1 inside the container only.
+#
+#   docker build -f Dockerfile.agent -t sentinel-agent .
+#   docker run -d --name sentinel-agent \
+#     -e SENTINEL_API_URL=https://<your-backend>.onrender.com -e AGENT_TOKEN=<from Render> -e AGENT_ID=cloud-agent \
+#     sentinel-agent
+#
+# See docs/DEPLOYMENT.md ("Running the agent off the laptop").
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    EXECUTOR=process \
+    DEMO_APP_URL=http://127.0.0.1:8001 \
+    PROMETHEUS_URL= \
+    AGENT_ID=demo-agent
+
+WORKDIR /app
+COPY agent/requirements.txt agent/requirements.txt
+COPY demo-app/requirements.txt demo-app/requirements.txt
+RUN pip install -r demo-app/requirements.txt -r agent/requirements.txt
+
+# Only the code: no .env, no databases, no local data.
+COPY agent/main.py agent/main.py
+COPY demo-app/main.py demo-app/main.py
+COPY scripts/agent-entrypoint.sh /usr/local/bin/agent-entrypoint
+
+RUN useradd --create-home sentinel \
+    && mkdir -p demo-app/data \
+    && chown -R sentinel /app/demo-app/data \
+    && chmod 0755 /usr/local/bin/agent-entrypoint
+USER sentinel
+
+ENTRYPOINT ["agent-entrypoint"]

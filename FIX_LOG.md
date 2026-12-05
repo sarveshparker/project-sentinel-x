@@ -116,3 +116,18 @@ unchanged. No new dependencies: the rate limiter is a small in-memory class inst
 - Browser check on a local production build against a scratch backend: security headers present, per-route titles and canonicals, the dashboard's 5 endpoints each polled once per interval (history with `since`), charts update, audit log hidden until sign-in, only the name in sessionStorage, focus return, skip link, no horizontal overflow at 375 px.
 
 Not in this branch (to be decided separately): DB-001 persistent storage, BE-001 `GEMINI_API_KEY`, DEV-001 moving the agent, DEV-002 Render plan.
+
+---
+
+# Hosting fixes (branch `fix/hosting-findings`)
+
+| Finding | File(s) | Change |
+|---|---|---|
+| DB-001 | `backend/app/config.py`, `app/database/__init__.py`, `requirements.txt`, `render.yaml`, `.env.example` | Optional PostgreSQL: a `postgres://` / `postgresql://` `DATABASE_URL` is mapped to SQLAlchemy's psycopg 3 driver (`psycopg[binary]` added); empty or unset keeps the SQLite file. `pool_pre_ping` on Postgres. `init_db()` uses `create_all(checkfirst=True)` (idempotent). `DATABASE_URL` added to `render.yaml` with `sync: false`. No data migration (production SQLite is wiped on every restart anyway) |
+| DB-001 | `app/incidents/service.py`, `ai/investigator.py` | Values written to length-limited columns are clipped (`audit`, `timeline`, evidence label). PostgreSQL rejects over-long strings where SQLite did not, and the audit `target` is a request path chosen by unauthenticated clients |
+| DB-001 | `backend/tests/test_database_backends.py`, `tests/conftest.py` | URL normalisation, empty-URL fallback, the schema compiled for the PostgreSQL dialect, and a live round trip that runs only with `TEST_DATABASE_URL`. With that variable set, the whole suite runs against Postgres |
+| DEV-001 | `Dockerfile.agent`, `Dockerfile.agent.dockerignore`, `scripts/agent-entrypoint.sh`, `docs/DEPLOYMENT.md`, `README.md` | One container runs the agent in process mode with the demo app as its child (`127.0.0.1:8001`). Configured by `SENTINEL_API_URL`, `AGENT_TOKEN`, `AGENT_ID` (`CHAOS_TOKEN` generated per start if unset). Non-root, no open port, only the code is copied in. No paid service added to `render.yaml` |
+| test | `backend/tests/test_audit_regressions.py` | `test_SX006…` accepts ≥ 2 diagnoses: the app's own 2 s supervisor loop can also re-investigate the timed-out job, which made the test fail now and then |
+
+Not tested here: a real PostgreSQL server and `docker build` (neither is installed on this machine). The Postgres
+round-trip test is skipped without `TEST_DATABASE_URL`.

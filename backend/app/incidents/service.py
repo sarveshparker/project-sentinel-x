@@ -46,11 +46,13 @@ def set_thresholds(db: Session, updates: dict[str, float]) -> dict[str, float]:
 
 
 def timeline(db: Session, incident_id: int | None, kind: str, actor: str, message: str, **data: Any) -> None:
-    db.add(TimelineEvent(incident_id=incident_id, kind=kind, actor=actor, message=message, data=data))
+    db.add(TimelineEvent(incident_id=incident_id, kind=kind[:40], actor=actor[:40], message=message, data=data))
 
 
 def audit(db: Session, actor: str, action: str, target: str, outcome: str, detail: str | None = None) -> None:
-    db.add(AuditLog(actor=actor, action=action, target=target, outcome=outcome, detail=detail))
+    # Clipped to the column sizes: PostgreSQL rejects over-long strings (SQLite does not), and `target` can be a
+    # request path chosen by an unauthenticated client.
+    db.add(AuditLog(actor=actor[:80], action=action[:60], target=target[:120], outcome=outcome[:20], detail=detail))
 
 
 # ---------------------------------------------------------------- creation / correlation

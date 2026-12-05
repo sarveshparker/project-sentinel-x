@@ -1,4 +1,4 @@
-"""SQLite schema (SQLAlchemy 2.x). One table per thing the judges may ask to see."""
+"""Database schema (SQLAlchemy 2.x; SQLite by default, PostgreSQL when DATABASE_URL points to one). One table per thing the judges may ask to see."""
 from __future__ import annotations
 
 from datetime import datetime, timezone

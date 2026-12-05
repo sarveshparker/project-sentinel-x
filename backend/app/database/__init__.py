@@ -11,20 +11,25 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import settings
 from app.database.models import Base
 
+IS_SQLITE = settings.database_url.startswith("sqlite")
+
 engine = create_engine(
     settings.database_url,
-    connect_args={"check_same_thread": False} if settings.database_url.startswith("sqlite") else {},
+    connect_args={"check_same_thread": False} if IS_SQLITE else {},
+    # Managed Postgres closes idle connections; check before use instead of failing the request.
+    pool_pre_ping=not IS_SQLITE,
 )
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
-# SQLite allows one writer at a time. The incident state machine is driven from several places
+# SQLite allows one writer at a time (and the lock keeps the same ordering guarantees on Postgres). The incident state machine is driven from several places
 # (telemetry ingest, background AI investigation, the supervisor loop), so every state-changing
 # unit of work runs under this lock. Plenty fast for a single-tenant demo.
 write_lock = threading.RLock()
 
 
 def init_db() -> None:
-    Base.metadata.create_all(engine)
+    """Create missing tables. Idempotent on SQLite and PostgreSQL (existing tables and data are left alone)."""
+    Base.metadata.create_all(engine, checkfirst=True)
 
 
 @contextmanager
