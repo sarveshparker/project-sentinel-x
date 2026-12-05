@@ -27,7 +27,7 @@ green together with the full suite (final: 65 passed). SX-021 was found in the f
 | SX-013 | P3 | UI: error messages | Fixed and verified |
 | SX-014 | P3 | UI: operator session | Fixed and verified |
 | SX-015 | P3 | UI: accessibility | Fixed and verified |
-| SX-016 | P3 | Security / privacy | Fixed, not fully verified (production check pending) |
+| SX-016 | P3 | Security / privacy | Fixed and verified (on production, after a second fix) |
 | SX-021 | P3 | UI: verification checks | Fixed and verified (found in the final browser check) |
 | SX-017 | P3 | Performance | Accepted limitation (measured, no real problem) |
 
@@ -217,7 +217,9 @@ green together with the full suite (final: 65 passed). SX-021 was found in the f
 - **Second fix:** prefer the edge proxy's own header, `CLIENT_IP_HEADER` (default `cf-connecting-ip` when Render's
   `RENDER` variable is set, unset elsewhere so a client cannot forge it). Fall back to the right-most `X-Forwarded-For` entry.
 - **Tests:** `test_audit_ip_is_taken_from_proxy_and_masked`, `test_SX016_edge_client_ip_header_wins_on_render`,
-  `test_SX016_edge_header_is_ignored_when_not_configured`. **Result:** see the status table (checked on production after the second deploy).
+  `test_SX016_edge_header_is_ignored_when_not_configured`. **Result:** Fixed and verified. On production a
+  failed-key request with a forged `X-Forwarded-For: 6.6.6.6` was recorded as the caller's real public address (masked),
+  and Cloudflare itself rejects requests that send their own `CF-Connecting-IP` (error 1000).
 
 ### SX-021 · P3 · Verification check labels contradict the pass criterion
 - **Component:** `backend/app/recovery/service.py::_checks`, rendered by `components/incident.tsx`

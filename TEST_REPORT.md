@@ -105,7 +105,14 @@ The console errors listed during testing (401, 422, connection refused) all come
 and from restarting the backend.
 
 **Production site** (https://sentinel-x-command-center.vercel.app/): loaded read-only with no console errors.
-No operator action, sign-in or fault injection was performed against production. The fixes are **not deployed**.
+No operator action, sign-in or fault injection was performed against production.
+
+**After deployment** (backend on Render from `main`, frontend on Vercel):
+- The dashboard loads with no console errors, and the backend and agent show online.
+- The new sign-in dialog behaviour works: the name field is focused and Escape closes it.
+- `/api/logs` returns only `{ts, line}`.
+- Audit IPs are masked. The first deploy recorded Render's internal hop (`10.x`); after the SX-016 follow-up, a failed-key
+  request with a forged `X-Forwarded-For` was recorded as the caller's real public address (masked).
 
 ## 5. Performance
 
