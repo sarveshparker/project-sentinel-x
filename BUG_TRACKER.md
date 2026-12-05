@@ -5,7 +5,7 @@ Status values: **Fixed and verified** · **Fixed, not fully verified** · **Unre
 
 "Test" names refer to `backend/tests/`. Every backend fix was first reproduced by a failing test (11 of 18 audit tests failed before the first
 round of fixes; SX-018 and SX-020 were reproduced the same way after the end-to-end run exposed them), then re-run
-green together with the full suite (final: 63 passed). SX-021 was found in the final browser check.
+green together with the full suite (final: 65 passed). SX-021 was found in the final browser check.
 
 | ID | Sev | Component | Status |
 |---|---|---|---|
@@ -27,7 +27,7 @@ green together with the full suite (final: 63 passed). SX-021 was found in the f
 | SX-013 | P3 | UI: error messages | Fixed and verified |
 | SX-014 | P3 | UI: operator session | Fixed and verified |
 | SX-015 | P3 | UI: accessibility | Fixed and verified |
-| SX-016 | P3 | Security / privacy | Fixed and verified |
+| SX-016 | P3 | Security / privacy | Fixed, not fully verified (production check pending) |
 | SX-021 | P3 | UI: verification checks | Fixed and verified (found in the final browser check) |
 | SX-017 | P3 | Performance | Accepted limitation (measured, no real problem) |
 
@@ -212,8 +212,12 @@ green together with the full suite (final: 63 passed). SX-021 was found in the f
 - **Reproduction:** a failed key attempt with `X-Forwarded-For: 6.6.6.6, 203.0.113.77` was logged as `ip:6.6.6.6` (the
   client-supplied value) and shown in full on the public `/api/audit`.
 - **Fix:** use the right-most (proxy-appended) entry; mask the address on the public API (`ip:203.0.113.x`). The full value stays in the DB.
-- **Test:** `test_audit_ip_is_taken_from_proxy_and_masked`. **Result:** Fixed and verified. Note: the right-most rule
-  assumes exactly one trusted proxy in front of the API (true for Render).
+- **Production check (after the first deploy):** the right-most entry on Render is an internal hop (`ip:10.26.240.x`),
+  not the client. Render sits behind Cloudflare and its proxy only appends to `X-Forwarded-For`, adding more than one hop.
+- **Second fix:** prefer the edge proxy's own header, `CLIENT_IP_HEADER` (default `cf-connecting-ip` when Render's
+  `RENDER` variable is set, unset elsewhere so a client cannot forge it). Fall back to the right-most `X-Forwarded-For` entry.
+- **Tests:** `test_audit_ip_is_taken_from_proxy_and_masked`, `test_SX016_edge_client_ip_header_wins_on_render`,
+  `test_SX016_edge_header_is_ignored_when_not_configured`. **Result:** see the status table (checked on production after the second deploy).
 
 ### SX-021 · P3 · Verification check labels contradict the pass criterion
 - **Component:** `backend/app/recovery/service.py::_checks`, rendered by `components/incident.tsx`

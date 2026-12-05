@@ -17,7 +17,7 @@ Uses an isolated temporary SQLite database and test secrets. No network: Gemini 
 | `test_rca_evaluation.py` | known-root-cause evaluation through the full pipeline: CPU, memory, upstream 5xx, crash, bad config, hung process, and three "insufficient evidence" cases that must stay `unknown` · audit IP masking |
 | `test_agent_allowlist.py` | the agent's local allowlist: refuses other containers, unknown actions and unknown scenarios, and reports refusals as failed |
 
-Last run (Dec 5, 2026, macOS, Python 3.14.5): **63 passed** (see `TEST_REPORT.md`).
+Last run (Dec 5, 2026, macOS, Python 3.14.5): **65 passed** (see `TEST_REPORT.md`).
 
 ## Frontend checks
 

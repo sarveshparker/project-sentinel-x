@@ -14,7 +14,7 @@ No architecture changes, no new dependencies, no schema migrations (no column ad
 | SX-002 | `recovery/service.py`, `ai/investigator.py` | New `supersede_approvals()`, called whenever a new diagnosis is stored (audit `approval_superseded` plus a timeline event). `request_recovery` also rejects (403, audited) an approval whose `diagnosis_id` is not the latest diagnosis |
 | SX-008 | `api/routes.py`, `recovery/service.py` | `_keep_denials()` commits audit rows for 400/403/409 on approve, reject and recover (it replaces the old recover-only special case). Denied rejects are now audited |
 | SX-009 | `incidents/service.py`, `anomaly/detector.py` | Health signals are de-duplicated by (metric, value), so degraded → down correlates. Severity uses the worst health signal |
-| SX-016 | `api/deps.py`, `api/routes.py` | Audit IP = right-most `X-Forwarded-For` entry (proxy-appended). `/api/audit` masks it (`ip:a.b.c.x`) |
+| SX-016 | `api/deps.py`, `api/routes.py`, `config.py` | Audit IP = the edge proxy's client-IP header (`CLIENT_IP_HEADER`, default `cf-connecting-ip` on Render), else the right-most `X-Forwarded-For` entry. `/api/audit` masks it (`ip:a.b.c.x`). Second fix after production showed Render's internal hop as the right-most entry |
 | SX-018 | `ai/evidence.py`, `monitoring/store.py`, `api/routes.py` | Evidence window = max(detection − 45 s, end of the previous incident on the service). Log lines carry a server-side `received` time and are filtered by it. `/api/logs` still returns only `{ts, line}` |
 | SX-021 | `recovery/service.py` | Verification check labels state the criterion actually applied (`uptime <= since + 1 s`, `<= threshold`); criteria unchanged |
 | SX-020 | `monitoring/ingest.py` | When a new signal is correlated into an incident in `awaiting_approval`, it is re-investigated (trigger "new correlated signal"). The resulting new diagnosis supersedes any approval (SX-002) |
@@ -52,7 +52,7 @@ No architecture changes, no new dependencies, no schema migrations (no column ad
 ## Tests and docs
 
 - `backend/tests/test_audit_regressions.py` (new, 22 tests): one or more per bug plus negative-path checks.
-- `backend/tests/test_rca_evaluation.py` (new, 12 tests): known-root-cause evaluation and audit-IP masking.
+- `backend/tests/test_rca_evaluation.py` (new, 14 tests): known-root-cause evaluation and audit-IP masking.
 - `ARCHITECTURE.md`, `docs/API.md`, `docs/TESTING.md` updated to describe the new guardrails and API behaviour.
 - New: `AUDIT_REPORT.md`, `BUG_TRACKER.md`, `FIX_LOG.md`, `TEST_REPORT.md`.
 

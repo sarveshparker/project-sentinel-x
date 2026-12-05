@@ -12,8 +12,12 @@ from app.incidents.service import audit
 
 
 def _client(request: Request) -> str:
-    # The right-most X-Forwarded-For entry is the one appended by our own proxy (Render); entries to its left
-    # are supplied by the client and can be forged.
+    """Client IP for the audit log. Prefer the edge proxy's own header (CLIENT_IP_HEADER, default on Render:
+    CF-Connecting-IP). Otherwise the right-most X-Forwarded-For entry, which a single reverse proxy appends;
+    entries to its left are client-supplied and can be forged."""
+    edge = request.headers.get(settings.client_ip_header) if settings.client_ip_header else None
+    if edge and edge.strip():
+        return edge.strip()[:60]
     fwd = request.headers.get("x-forwarded-for")
     return (fwd.split(",")[-1].strip() if fwd else (request.client.host if request.client else "unknown"))[:60]
 

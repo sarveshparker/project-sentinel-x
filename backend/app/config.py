@@ -25,6 +25,10 @@ class Settings:
         default_factory=lambda: _list("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
     )
     cors_origin_regex: str | None = os.getenv("CORS_ORIGIN_REGEX") or None
+    # Header that carries the real client IP, set (and overwritten) by the edge proxy. On Render, Cloudflare sits in
+    # front and sets CF-Connecting-IP; Render's own proxy only appends to X-Forwarded-For (forgeable, extra hops).
+    # Elsewhere unset: a client could send this header itself when no such proxy strips it.
+    client_ip_header: str = os.getenv("CLIENT_IP_HEADER", "cf-connecting-ip" if os.getenv("RENDER") else "").lower()
 
     # --- secrets (all optional at boot; features fail CLOSED when missing)
     operator_api_key: str = os.getenv("OPERATOR_API_KEY", "")

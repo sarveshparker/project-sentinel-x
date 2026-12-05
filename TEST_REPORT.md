@@ -7,9 +7,9 @@ Next.js 16. Every result below was produced by a command run during the audit; n
 
 | Check | Baseline (before changes) | Final |
 |---|---|---|
-| Backend `pytest` | 29 passed | **63 passed**, 0 failed |
+| Backend `pytest` | 29 passed | **65 passed**, 0 failed |
 | New audit regression tests | 11 of 18 failed (defects reproduced) | 22 / 22 pass (`test_audit_regressions.py`) |
-| Root-cause evaluation (`test_rca_evaluation.py`) | n/a (new) | 12 / 12 pass |
+| Root-cause evaluation (`test_rca_evaluation.py`) | n/a (new) | 14 / 14 pass |
 | `py_compile` (backend, agent, demo app) | ok | ok |
 | `eslint .` | clean | clean |
 | `tsc --noEmit` | clean | clean (exit 0) |
@@ -22,7 +22,7 @@ Next.js 16. Every result below was produced by a command run during the audit; n
 ## 2. Automated tests
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -q      # 63 passed, 2 warnings (third-party deprecation warnings)
+cd backend && ../.venv/bin/python -m pytest -q      # 65 passed, 2 warnings (third-party deprecation warnings)
 ```
 
 Each audit bug has at least one test that failed before the fix and passes after it (see `BUG_TRACKER.md`). For SX-021
@@ -46,6 +46,8 @@ the recommended action, the confidence bounds, that evidence is cited, and that 
 | error_spike_without_logs | unknown → manual_investigation | ≤ 0.45 | pass |
 | hung_process | service_crash → restart_container | ≤ 0.65 | pass |
 | audit IP from proxy, masked | `ip:203.0.113.x` | n/a | pass |
+| audit IP on Render from `CF-Connecting-IP` | `ip:198.51.100.x` | n/a | pass |
+| client-sent `CF-Connecting-IP` ignored off Render | not `6.6.6.x` | n/a | pass |
 | valid operator key still accepted | 200 | n/a | pass |
 
 ### AI-specific negative tests (all pass)

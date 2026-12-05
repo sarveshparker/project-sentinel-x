@@ -102,7 +102,7 @@ single-instance SQLite and in-memory detector state.
 
 21 findings: **20 fixed and verified**, 1 accepted limitation (SX-017, measured), 0 unresolved, 0 P0.
 
-- Backend tests: 29 → **63 passed**. ESLint, `tsc` and `next build` are clean. `npm audit`: 0 vulnerabilities. Secret scan clean.
+- Backend tests: 29 → **65 passed**. ESLint, `tsc` and `next build` are clean. `npm audit`: 0 vulnerabilities. Secret scan clean.
 - End-to-end, real agent and real fault injection: **6 / 6 scenario runs recovered and verified**, including
   failed restart → re-diagnosis → rollback.
 - Not covered: the Docker executor (no Docker here) and live Gemini (mocked only). Nothing was deployed.
