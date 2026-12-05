@@ -53,9 +53,8 @@ Prerequisites: **Python 3.12+**, **Node.js 20+**, **Git**, and **Docker Desktop*
 ```bash
 git clone <your-repo-url> project-sentinel-x && cd project-sentinel-x
 
-# 1. Secrets: copy the template and fill in random values
-cp .env.example .env
-python3 -c "import secrets;print(secrets.token_urlsafe(32))"   # run 3x → OPERATOR_API_KEY, AGENT_TOKEN, CHAOS_TOKEN
+# 1. Secrets: creates .env from the template and fills OPERATOR_API_KEY, AGENT_TOKEN, CHAOS_TOKEN with random values
+python3 scripts/init_env.py
 # optional: GEMINI_API_KEY from https://aistudio.google.com/apikey
 
 # 2. Python (backend + agent share one venv)

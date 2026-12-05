@@ -61,5 +61,5 @@ curl -s -X POST localhost:8000/api/incidents/1/recover                          
 curl -s -X POST localhost:8000/api/incidents/1/recover -H "X-Operator-Key: wrong"  # → 401
 curl -s -X POST localhost:8000/api/agent/telemetry -d '{}'                         # → 401
 git check-ignore .env && echo ".env is not tracked"
-git grep -n -i "AIza\|token_urlsafe(" -- ':!docs' ':!README.md' || true           # no committed keys
+git grep -n -i "AIza\|token_urlsafe(" -- ':!docs' ':!README.md' ':!scripts/init_env.py' ':!scripts/agent-entrypoint.sh' || true   # no committed keys
 ```
