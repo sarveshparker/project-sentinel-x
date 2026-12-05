@@ -5,7 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { InjectFailure } from "@/components/InjectFailure";
 import { Timeline } from "@/components/Timeline";
-import { Card, cx, Empty, ErrorNote, IncidentStatusBadge, PageHeader, SeverityBadge, Skeleton, Stat, StatusBadge } from "@/components/ui";
+import { Card, cx, Empty, ErrorNote, IncidentStatusBadge, SeverityBadge, Skeleton, Stat, StatusBadge } from "@/components/ui";
+import { Wordmark } from "@/components/Wordmark";
 import { useMetricHistory } from "@/hooks/useMetricHistory";
 import { useSharedPoll } from "@/hooks/usePoll";
 import { api } from "@/lib/api";
@@ -18,12 +19,13 @@ const MetricChart = dynamic(() => import("@/components/MetricChart").then((m) =>
   loading: () => <Skeleton className="h-[170px]" />,
 });
 
-const BANNER: Record<OverallStatus, { cls: string; icon: typeof Activity; title: string }> = {
-  healthy: { cls: "border-ok/30 bg-ok/5 text-ok", icon: CheckCircle2, title: "All systems operational" },
-  warning: { cls: "border-warn/30 bg-warn/5 text-warn", icon: AlertTriangle, title: "Anomalous behaviour observed" },
-  degraded: { cls: "border-high/30 bg-high/5 text-high", icon: ShieldAlert, title: "Incident in progress" },
-  critical: { cls: "border-crit/30 bg-crit/5 text-crit", icon: ShieldAlert, title: "Critical incident" },
-  unknown: { cls: "border-idle/30 bg-idle/5 text-idle", icon: Radio, title: "No telemetry" },
+// The overall status is the page's headline. Colour stays on the icon (and the text, once something is wrong).
+const BANNER: Record<OverallStatus, { icon: string; text: string; Icon: typeof Activity; title: string }> = {
+  healthy: { icon: "text-ok", text: "text-ink", Icon: CheckCircle2, title: "All systems operational." },
+  warning: { icon: "text-warn", text: "text-warn", Icon: AlertTriangle, title: "Anomalous behaviour observed." },
+  degraded: { icon: "text-high", text: "text-high", Icon: ShieldAlert, title: "Incident in progress." },
+  critical: { icon: "text-crit", text: "text-crit", Icon: ShieldAlert, title: "Critical incident." },
+  unknown: { icon: "text-idle", text: "text-ink", Icon: Radio, title: "No telemetry yet." },
 };
 
 export default function CommandCenter() {
@@ -39,27 +41,37 @@ export default function CommandCenter() {
   const th = snap?.thresholds;
   const over = (v: number | null | undefined, t?: number) => (v == null || t == null ? "idle" : v > t ? "crit" : "ok") as "crit" | "ok" | "idle";
   const b = BANNER[snap?.overall.status ?? "unknown"];
-  const BIcon = b.icon;
+  const BIcon = b.Icon;
 
   return (
     <>
-      <PageHeader title="Command Center" subtitle="Live operational view of the monitored estate" />
-      {m.error && <div className="mb-4"><ErrorNote>{m.error}. Start the backend or check NEXT_PUBLIC_API_URL.</ErrorNote></div>}
-
-      <div className={cx("mb-5 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3", b.cls)}>
-        <BIcon className="size-5" aria-hidden />
-        <div className="flex-1">
-          <div className="font-semibold">{snap ? b.title : "Loading…"}</div>
-          <div className="text-sm text-ink-2">{snap?.overall.reason}</div>
-        </div>
-        {snap && (
-          <div className="flex items-center gap-2 text-xs text-ink-2">
-            <span className="text-muted">{snap.target.service}</span> <StatusBadge status={snap.target.status} />
-          </div>
-        )}
+      <Wordmark as="h1" label="Sentinel X Command Center" className="mb-4" live="light" />
+      <div className="mono-label mb-16 flex flex-wrap justify-between gap-x-6 gap-y-1 text-muted">
+        <span>Autonomous AI-SRE</span>
+        <span>Live operational view of the monitored estate</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
+      {m.error && <div className="mb-6"><ErrorNote>{m.error}. Start the backend or check NEXT_PUBLIC_API_URL.</ErrorNote></div>}
+
+      <section className="mb-14 grid gap-x-6 gap-y-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" aria-live="polite">
+        <p className="mono-label pt-2 text-muted">( 01 / 07 — Command Center )</p>
+        <div>
+          <div className={cx("flex items-start gap-3 md:gap-4", b.text)}>
+            <BIcon className={cx("mt-1 size-8 shrink-0 md:mt-2 md:size-11", b.icon)} aria-hidden />
+            <h2 className="text-4xl font-medium leading-[0.98] tracking-[-0.04em] md:text-7xl">{snap ? b.title : "Connecting…"}</h2>
+          </div>
+          {snap && (
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p className="text-base text-ink-2 md:text-lg">{snap.overall.reason}</p>
+              <span className="mono-label inline-flex items-center gap-2 text-muted">
+                {snap.target.service} <StatusBadge status={snap.target.status} />
+              </span>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4 2xl:grid-cols-8">
         {!snap ? Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-[92px]" />) : (
           <>
             <Stat label="CPU" icon={Cpu} value={pct(s?.cpu_percent)} sub={`threshold ${th?.cpu_percent}%`} tone={over(s?.cpu_percent, th?.cpu_percent)} />
@@ -75,9 +87,9 @@ export default function CommandCenter() {
         )}
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1fr_340px]">
-        <div className="space-y-5">
-          <div className="grid gap-5 lg:grid-cols-2">
+      <div className="mt-14 grid gap-x-10 gap-y-12 xl:grid-cols-[1fr_360px]">
+        <div className="space-y-12">
+          <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
             {[
               { k: "cpu_percent" as const, l: "CPU utilisation", t: th?.cpu_percent, f: (v: number) => `${Math.round(v)}%`, max: 100 },
               { k: "latency_p95_ms" as const, l: "p95 API latency", t: th?.latency_p95_ms, f: (v: number) => ms(v),
@@ -93,16 +105,16 @@ export default function CommandCenter() {
             ))}
           </div>
 
-          <Card title="Active incidents" icon={ShieldAlert} action={<Link href="/incidents" className="text-xs text-cyan hover:underline">All incidents →</Link>}>
+          <Card title="Active incidents" icon={ShieldAlert} action={<Link href="/incidents" className="mono-label text-ink underline underline-offset-2 hover:opacity-60">All incidents →</Link>}>
             {!activeList.length ? (
               <Empty icon={CheckCircle2} title="No active incidents" />
             ) : (
               <ul className="divide-y divide-line">
                 {activeList.map((i) => (
                   <li key={i.id}>
-                    <Link href={`/incidents/${i.id}`} className="flex flex-wrap items-center gap-3 py-2.5 hover:bg-panel-2/50">
+                    <Link href={`/incidents/${i.id}`} className="flex flex-wrap items-center gap-3 py-3 transition-colors hover:bg-panel-2">
                       <span className="font-mono text-xs text-muted">{i.code}</span>
-                      <span className="flex-1 text-sm font-medium">{i.title}</span>
+                      <span className="flex-1 text-base font-medium tracking-[-0.01em]">{i.title}</span>
                       <SeverityBadge severity={i.severity} />
                       <IncidentStatusBadge status={i.status} />
                       <span className="w-20 text-right text-xs text-muted">{ago(i.detected_at)}</span>
@@ -114,7 +126,7 @@ export default function CommandCenter() {
           </Card>
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-12">
           <InjectFailure agentOnline={!!snap?.agent.online} />
           <Card title="Recent events" icon={Activity}>
             <Timeline events={ev.data?.events ?? []} showIncident />

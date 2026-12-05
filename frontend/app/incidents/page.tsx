@@ -18,13 +18,13 @@ export default function IncidentsPage() {
   return (
     <>
       <PageHeader
-        title="Incident Management"
+        n={3} title="Incident Management"
         subtitle="Every anomaly Sentinel confirmed. Related signals are correlated into one incident, never duplicated."
         actions={
           <div className="flex rounded-lg border border-line p-0.5" role="tablist">
             {FILTERS.map((f) => (
               <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}
-                className={cx("rounded-md px-3 py-1 text-sm capitalize", filter === f ? "bg-cyan/15 text-ink" : "text-muted hover:text-ink")}>
+                className={cx("rounded-md px-3 py-1 text-sm capitalize", filter === f ? "bg-accent/15 text-ink" : "text-muted hover:text-ink")}>
                 {f}
               </button>
             ))}
@@ -50,7 +50,7 @@ export default function IncidentsPage() {
                   <tr key={i.id} tabIndex={0} onClick={() => router.push(`/incidents/${i.id}`)}
                     onKeyDown={(e) => e.key === "Enter" && router.push(`/incidents/${i.id}`)}
                     className="cursor-pointer border-b border-line/60 align-top last:border-0 hover:bg-panel-2/50 focus:bg-panel-2/60 focus:outline-none">
-                    <td className="px-2 py-3 font-mono text-cyan">{i.code}</td>
+                    <td className="px-2 py-3 font-mono text-accent">{i.code}</td>
                     <td className="px-2 py-3 font-medium">{i.title}</td>
                     <td className="px-2 py-3"><SeverityBadge severity={i.severity} /></td>
                     <td className="whitespace-nowrap px-2 py-3 text-xs text-ink-2">{stamp(i.detected_at)}</td>

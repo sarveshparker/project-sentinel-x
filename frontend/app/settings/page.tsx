@@ -56,8 +56,8 @@ export default function SettingsPage() {
   const s = settings.data;
   return (
     <>
-      <PageHeader title="Settings" subtitle="Monitoring configuration, anomaly thresholds, and the state of every integration" />
-      <div className="grid gap-5 xl:grid-cols-[1fr_420px]">
+      <PageHeader n={7} title="Settings" subtitle="Monitoring configuration, anomaly thresholds, and the state of every integration" />
+      <div className="grid gap-x-10 gap-y-12 xl:grid-cols-[1fr_420px]">
         <Card title="Anomaly thresholds" icon={Gauge}>
           <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
             {FIELDS.map((f) => (
@@ -65,7 +65,7 @@ export default function SettingsPage() {
                 <span className="text-sm text-ink-2">{f.label}</span>
                 <input type="number" step={f.step} value={form[f.key] ?? ""} required
                   onChange={(e) => setEdits({ ...edits, [f.key]: e.target.value === "" ? undefined : Number(e.target.value) })}
-                  className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 font-mono text-sm outline-none focus:border-cyan" />
+                  className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 font-mono text-sm outline-none focus:border-ink" />
                 <span className="mt-0.5 block text-xs text-muted">{f.hint}</span>
               </label>
             ))}
@@ -78,7 +78,7 @@ export default function SettingsPage() {
           </form>
         </Card>
 
-        <div className="space-y-5">
+        <div className="space-y-12">
           <Card title="Backend connectivity" icon={Cable}>
             {status.error ? <ErrorNote>{status.error}</ErrorNote> : (
               <dl>
@@ -123,7 +123,7 @@ export default function SettingsPage() {
             <h3 className="mb-1 mt-3 text-xs uppercase tracking-wide text-muted">Allowlisted actions</h3>
             <ul className="space-y-1.5 text-sm">
               {s && Object.entries(s.recovery.allowlist).map(([k, v]) => (
-                <li key={k}><span className="font-mono text-cyan">{k}</span> <span className="text-muted">· risk {v.risk}</span><div className="text-xs text-ink-2">{v.description}</div></li>
+                <li key={k}><span className="font-mono text-accent">{k}</span> <span className="text-muted">· risk {v.risk}</span><div className="text-xs text-ink-2">{v.description}</div></li>
               ))}
             </ul>
           </Card>

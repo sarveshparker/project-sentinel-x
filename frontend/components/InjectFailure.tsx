@@ -46,7 +46,7 @@ export function InjectFailure({ agentOnline }: { agentOnline: boolean }) {
             onClick={() => setScenario(s.id as Scenario)}
             className={cx(
               "rounded-lg border px-3 py-2 text-left transition-colors",
-              scenario === s.id ? "border-cyan/60 bg-cyan/5" : "border-line hover:border-line-strong",
+              scenario === s.id ? "border-accent/60 bg-accent/5" : "border-line hover:border-line-strong",
             )}
           >
             <div className="text-sm font-medium text-ink">{s.label}</div>

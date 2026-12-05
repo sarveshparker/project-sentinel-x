@@ -22,9 +22,9 @@ export default function HistoryPage() {
 
   return (
     <>
-      <PageHeader title="Incident History" subtitle="The operational knowledge base. Past diagnoses and outcomes are fed back into new investigations." />
+      <PageHeader n={6} title="Incident History" subtitle="The operational knowledge base. Past diagnoses and outcomes are fed back into new investigations." />
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mb-12 grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4">
         <Stat label="Total incidents" value={everything.length} />
         <Stat label="Recovered (verified)" value={recovered.length} tone="ok" />
         <Stat label="Failed recovery attempts" value={failedAttempts} tone={failedAttempts ? "warn" : "idle"} />
@@ -38,7 +38,7 @@ export default function HistoryPage() {
                 <button onClick={() => setOpen(open === i.id ? null : i.id)} aria-expanded={open === i.id}
                   className="flex w-full flex-wrap items-center gap-3 py-3 text-left hover:bg-panel-2/40">
                   <ChevronDown className={cx("size-4 text-muted transition-transform", open === i.id && "rotate-180")} aria-hidden />
-                  <span className="font-mono text-xs text-cyan">{i.code}</span>
+                  <span className="font-mono text-xs text-accent">{i.code}</span>
                   <span className="min-w-48 flex-1 text-sm font-medium">{i.title}</span>
                   <SeverityBadge severity={i.severity} />
                   <span className="w-36 text-xs text-ink-2">{humanize(i.root_cause_category)}</span>
@@ -89,7 +89,7 @@ function HistoryDetail({ id }: { id: number }) {
             );
           })}
         </div>
-        <Link href={`/incidents/${id}`} className="inline-block text-xs text-cyan hover:underline">Open full incident →</Link>
+        <Link href={`/incidents/${id}`} className="inline-block text-xs text-accent hover:underline">Open full incident →</Link>
       </div>
       <div>
         <h3 className="mb-2 text-xs uppercase tracking-wide text-muted">Timeline</h3>

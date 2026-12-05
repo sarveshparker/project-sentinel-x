@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo, IBM_Plex_Mono, Inter_Tight } from "next/font/google";
 import { Shell } from "@/components/Shell";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Text: Inter Tight (grotesk) · labels and numbers: IBM Plex Mono · wordmark: Archivo at its widest, heaviest setting.
+const sans = Inter_Tight({ variable: "--font-inter-tight", subsets: ["latin"] });
+const mono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500", "600"] });
+const display = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
 
 const DESCRIPTION =
   "Don't just monitor systems. Make them resilient. AI-powered detection, diagnosis, and verified self-healing.";
@@ -29,7 +31,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${display.variable} h-full antialiased`}>
       <body className="min-h-full">
         <Shell>{children}</Shell>
       </body>

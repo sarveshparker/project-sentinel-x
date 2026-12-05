@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, LogOut, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, KeyRound, LogOut, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useOperator } from "@/hooks/useOperator";
 import { api } from "@/lib/api";
@@ -21,10 +21,10 @@ export function OperatorControl() {
   if (op)
     return (
       <div className="flex items-center gap-2">
-        <span className="hidden items-center gap-1.5 text-xs text-ok sm:inline-flex">
-          <ShieldCheck className="size-4" aria-hidden /> Operator: <b className="font-semibold">{op.name}</b>
+        <span className="mono-label inline-flex items-center gap-1.5 text-ok">
+          <ShieldCheck className="size-3.5" aria-hidden /> Operator: <b className="font-semibold">{op.name}</b>
         </span>
-        <Button ref={trigger} variant="ghost" onClick={() => setOperator(null)} title="Sign out">
+        <Button ref={trigger} variant="secondary" onClick={() => setOperator(null)} title="Sign out">
           <LogOut className="size-4" aria-hidden />
           <span className="sr-only sm:not-sr-only">Sign out</span>
         </Button>
@@ -33,8 +33,8 @@ export function OperatorControl() {
 
   return (
     <>
-      <Button ref={trigger} variant="secondary" onClick={() => setOpen(true)} ariaLabel="Operator sign-in" className="max-sm:px-2.5">
-        <KeyRound className="size-4" aria-hidden /> <span className="max-sm:hidden">Operator sign-in</span>
+      <Button ref={trigger} variant="primary" onClick={() => setOpen(true)} ariaLabel="Operator sign-in">
+        Operator sign-in <ArrowRight aria-hidden />
       </Button>
       {open && <OperatorDialog onClose={() => setOpen(false)} />}
     </>
@@ -77,11 +77,11 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal aria-labelledby="op-title">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-line-strong bg-panel p-5 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[2px]" role="dialog" aria-modal aria-labelledby="op-title">
+      <form onSubmit={submit} className="w-full max-w-sm border border-ink bg-bg p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="op-title" className="flex items-center gap-2 font-semibold">
-            <KeyRound className="size-4 text-cyan" aria-hidden /> Operator sign-in
+          <h2 id="op-title" className="flex items-center gap-2 text-2xl font-medium tracking-[-0.03em]">
+            <KeyRound className="size-4" aria-hidden /> Operator sign-in
           </h2>
           <button type="button" onClick={onClose} className="text-muted hover:text-ink" aria-label="Close">
             <X className="size-4" />
@@ -90,7 +90,7 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
         <p className="mb-4 text-sm text-muted">
           Approving recovery and injecting demo failures requires the operator key. The server checks it on every request.
         </p>
-        <label className="mb-1 block text-xs font-medium text-ink-2" htmlFor="op-name">Your name (recorded in the audit log)</label>
+        <label className="mono-label mb-1.5 block text-muted" htmlFor="op-name">Your name (recorded in the audit log)</label>
         <input
           id="op-name"
           autoFocus
@@ -99,9 +99,9 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
           minLength={2}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="mb-3 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm outline-none focus:border-cyan"
+          className="mb-3 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
         />
-        <label className="mb-1 block text-xs font-medium text-ink-2" htmlFor="op-key">Operator key</label>
+        <label className="mono-label mb-1.5 block text-muted" htmlFor="op-key">Operator key</label>
         <input
           id="op-key"
           required
@@ -109,7 +109,7 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
           autoComplete="off"
           value={key}
           onChange={(e) => setKey(e.target.value)}
-          className="mb-4 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 font-mono text-sm outline-none focus:border-cyan"
+          className="mb-4 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 font-mono text-sm outline-none focus:border-ink"
         />
         {err && <div className="mb-3"><ErrorNote>{err}</ErrorNote></div>}
         <Button type="submit" variant="primary" busy={busy} className="w-full">

@@ -1,47 +1,73 @@
 @import "tailwindcss";
 
-/* PROJECT SENTINEL X design tokens — dark navy command center */
+/* PROJECT SENTINEL X design tokens — monochrome editorial.
+ * Black ink on white paper, one black accent, square edges, pill-shaped buttons.
+ * Colour is reserved for status (ok / warn / high / crit), always paired with an icon or a label. */
 @theme inline {
-  --color-bg: #0a0f1c;
-  --color-panel: #0f1629;
-  --color-panel-2: #141d35;
-  --color-line: #1f2b47;
-  --color-line-strong: #2b3a5c;
-  --color-ink: #e6edf7;
-  --color-ink-2: #b4c0d6;
-  --color-muted: #7d8db0;
-  --color-cyan: #22d3ee;
-  --color-blue: #3b82f6;
-  --color-teal: #14b8a6;
-  /* status — reserved, always paired with an icon + label */
-  --color-ok: #22c55e;
-  --color-warn: #eab308;
-  --color-high: #f97316;
-  --color-crit: #ef4444;
-  --color-idle: #64748b;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: #ffffff;
+  --color-panel: #ffffff;
+  --color-panel-2: #f2f2f0;
+  --color-line: #e3e3e0;
+  --color-line-strong: #c4c4c0;
+  --color-ink: #0a0a0a;
+  --color-ink-2: #3b3b3b;
+  --color-muted: #6e6e6e;
+  --color-accent: #0a0a0a;
+  /* status — reserved, always paired with an icon + label (AA contrast on white) */
+  --color-ok: #15803d;
+  --color-warn: #b45309;
+  --color-high: #c2410c;
+  --color-crit: #c81e1e;
+  --color-idle: #6b6b6b;
+  --font-sans: var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-display: var(--font-archivo), "Arial Black", sans-serif;
+  /* square edges everywhere; pills use rounded-full */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
   background: var(--color-bg);
   color: var(--color-ink);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-sans);
+  font-weight: 450;
   font-feature-settings: "tnum" 1;
 }
 
 ::selection {
-  background: rgb(34 211 238 / 0.3);
+  background: var(--color-ink);
+  color: var(--color-bg);
 }
 
-/* thin, quiet scrollbars */
+/* small mono uppercase label: section eyebrows, card titles, metadata */
+@utility mono-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* the heavy, extra-wide display face used for the wordmark */
+@utility display-heavy {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 125%;
+  letter-spacing: -0.035em;
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2b3a5c transparent;
+  scrollbar-color: #c4c4c0 transparent;
 }
 
 @keyframes pulse-dot {

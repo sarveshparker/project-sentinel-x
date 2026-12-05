@@ -33,7 +33,7 @@ export function IncidentPicker({
         {list.map((i) => (
           <button key={i.id} onClick={() => router.replace(`${path}?id=${i.id}`, { scroll: false })}
             className={cx("w-full rounded-lg border px-3 py-2 text-left transition-colors",
-              i.id === selected ? "border-cyan/50 bg-cyan/5" : "border-line bg-panel hover:border-line-strong")}>
+              i.id === selected ? "border-accent/50 bg-accent/5" : "border-line bg-panel hover:border-line-strong")}>
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-xs text-muted">{i.code}</span>
               <IncidentStatusBadge status={i.status} />

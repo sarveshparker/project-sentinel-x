@@ -1,6 +1,8 @@
 import {
   AlertOctagon,
   AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
   CheckCircle2,
   CircleDashed,
   CircleSlash,
@@ -9,6 +11,7 @@ import {
   ShieldAlert,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode, Ref } from "react";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -21,29 +24,31 @@ export function Card({ children, className, title, action, icon: Icon }: {
   icon?: LucideIcon;
 }) {
   return (
-    <section className={cx("rounded-xl border border-line bg-panel", className)}>
+    <section className={cx("border-t border-ink", className)}>
       {title && (
-        <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-            {Icon && <Icon className="size-4 text-cyan" aria-hidden />}
+        <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pb-4 pt-2.5">
+          <h2 className="mono-label flex items-center gap-2 text-ink">
+            {Icon && <Icon className="size-3.5" aria-hidden />}
             {title}
           </h2>
-          {action}
+          <div className="text-xs text-muted">{action}</div>
         </header>
       )}
-      <div className={title ? "p-4" : ""}>{children}</div>
+      <div className={title ? "" : "pt-4"}>{children}</div>
     </section>
   );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+/** Two-column editorial header: a numbered mono label on the left, a large title on the right. */
+export function PageHeader({ n, title, subtitle, actions }: { n?: number; title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-12 grid gap-x-6 gap-y-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <p className="mono-label pt-2 text-muted">( {n ? `${String(n).padStart(2, "0")} / 07 — ` : ""}{title} )</p>
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        <h1 className="text-5xl font-medium leading-[0.95] tracking-[-0.04em] text-ink md:text-7xl">{title}</h1>
+        {subtitle && <p className="mt-4 max-w-2xl text-base leading-snug text-ink-2 md:text-lg">{subtitle}</p>}
+        {actions && <div className="mt-6 flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -55,16 +60,16 @@ const TONE: Record<Tone, { cls: string; icon: LucideIcon }> = {
   high: { cls: "text-high bg-high/10 border-high/25", icon: ShieldAlert },
   crit: { cls: "text-crit bg-crit/10 border-crit/25", icon: AlertOctagon },
   idle: { cls: "text-idle bg-idle/10 border-idle/25", icon: CircleDashed },
-  info: { cls: "text-cyan bg-cyan/10 border-cyan/25", icon: CircleDashed },
-  busy: { cls: "text-cyan bg-cyan/10 border-cyan/25", icon: Loader2 },
+  info: { cls: "text-ink bg-transparent border-ink/30", icon: CircleDashed },
+  busy: { cls: "text-ink bg-transparent border-ink/30", icon: Loader2 },
 };
 
 export function Pill({ tone, children, icon }: { tone: Tone; children: ReactNode; icon?: LucideIcon }) {
   const t = TONE[tone];
   const Icon = icon ?? t.icon;
   return (
-    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium", t.cls)}>
-      <Icon className={cx("size-3.5", tone === "busy" && "animate-spin")} aria-hidden />
+    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-[3px] font-mono text-[10.5px] font-medium uppercase tracking-[0.06em]", t.cls)}>
+      <Icon className={cx("size-3", tone === "busy" && "animate-spin")} aria-hidden />
       {children}
     </span>
   );
@@ -133,11 +138,11 @@ export function Button({
   ref?: Ref<HTMLButtonElement>;
 }) {
   const v = {
-    primary: "bg-cyan text-bg hover:bg-cyan/90 font-semibold",
-    success: "bg-ok text-bg hover:bg-ok/90 font-semibold",
-    danger: "border border-crit/40 text-crit hover:bg-crit/10",
-    secondary: "border border-line-strong text-ink-2 hover:border-cyan/50 hover:text-ink",
-    ghost: "text-muted hover:text-ink hover:bg-panel-2",
+    primary: "bg-ink text-bg hover:bg-ink/80",
+    success: "bg-ok text-bg hover:bg-ok/85",
+    danger: "border border-crit text-crit hover:bg-crit hover:text-bg",
+    secondary: "border border-ink/25 text-ink hover:border-ink",
+    ghost: "text-muted hover:text-ink",
   }[variant];
   return (
     <button
@@ -148,7 +153,7 @@ export function Button({
       onClick={onClick}
       disabled={disabled || busy}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan disabled:cursor-not-allowed disabled:opacity-45",
+        "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[11px] font-medium uppercase leading-none tracking-[0.08em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5",
         v,
         className,
       )}
@@ -166,16 +171,15 @@ export function Stat({ label, value, sub, tone, icon: Icon }: {
   tone?: "ok" | "warn" | "crit" | "idle";
   icon?: LucideIcon;
 }) {
-  const bar = { ok: "bg-ok", warn: "bg-warn", crit: "bg-crit", idle: "bg-idle" }[tone ?? "idle"];
+  const dot = { ok: "bg-ok", warn: "bg-warn", crit: "bg-crit", idle: "bg-idle" }[tone ?? "idle"];
   return (
-    <div className="relative overflow-hidden rounded-xl border border-line bg-panel px-4 py-3.5">
-      <span className={cx("absolute inset-y-0 left-0 w-0.5", tone ? bar : "bg-transparent")} aria-hidden />
-      <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted">
-        {Icon && <Icon className="size-3.5" aria-hidden />}
+    <div className="border-t border-line-strong pb-2 pt-3">
+      <div className="mono-label flex items-center gap-1.5 text-muted">
+        {tone ? <span className={cx("size-1.5 shrink-0 rounded-full", dot)} aria-hidden /> : Icon && <Icon className="size-3" aria-hidden />}
         {label}
       </div>
-      <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-muted">{sub}</div>}
+      <div className="mt-3 text-[34px] font-medium leading-none tracking-[-0.04em] tabular-nums text-ink">{value}</div>
+      {sub && <div className="mt-2 text-xs text-muted">{sub}</div>}
     </div>
   );
 }
@@ -209,5 +213,25 @@ export function KV({ k, v }: { k: ReactNode; v: ReactNode }) {
       <dt className="text-muted">{k}</dt>
       <dd className="text-right font-mono text-ink-2">{v}</dd>
     </div>
+  );
+}
+
+/** Pill-shaped text link with an arrow (outlined; `inverse` for use on the black footer). */
+export function PillLink({ href, children, inverse, external }: { href: string; children: ReactNode; inverse?: boolean; external?: boolean }) {
+  const Arrow = external ? ArrowUpRight : ArrowRight;
+  const cls = cx(
+    "inline-flex items-center gap-2.5 rounded-full border px-4 py-2.5 text-[11px] font-medium uppercase leading-none tracking-[0.08em] transition-colors",
+    inverse ? "border-bg/35 text-bg hover:bg-bg hover:text-ink" : "border-ink/25 text-ink hover:bg-ink hover:text-bg",
+  );
+  const inner = (
+    <>
+      {children}
+      <Arrow className="size-3.5" aria-hidden />
+    </>
+  );
+  return external ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
+  ) : (
+    <Link href={href} className={cls}>{inner}</Link>
   );
 }

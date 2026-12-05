@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "AI-powered detection, diagnosis, and verified self-healing.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0a0f1c",
-    theme_color: "#0a0f1c",
+    background_color: "#ffffff",
+    theme_color: "#0a0a0a",
     icons: [
       { src: "/favicon.ico", sizes: "48x48 32x32", type: "image/x-icon" },
       { src: "/apple-icon", sizes: "180x180", type: "image/png" },

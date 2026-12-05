@@ -31,14 +31,14 @@ export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "f
   const i = inc.data;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-12">
       <IncidentHeader inc={i} />
       <Card><div className="p-4"><Lifecycle inc={i} /></div></Card>
 
       {view !== "recovery" && (
-        <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
+        <div className="grid gap-x-10 gap-y-12 xl:grid-cols-[1fr_380px]">
           <DiagnosisPanel inc={i} />
-          <div className="space-y-5">
+          <div className="space-y-12">
             <EvaluationPanel inc={i} />
             {view === "full" && <RecoveryPanel inc={i} onChange={refresh} />}
             <DiagnosisHistory inc={i} />
@@ -47,7 +47,7 @@ export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "f
       )}
 
       {view === "recovery" && (
-        <div className="grid gap-5 xl:grid-cols-2">
+        <div className="grid gap-x-10 gap-y-12 xl:grid-cols-2">
           <RecoveryPanel inc={i} onChange={refresh} />
           <DiagnosisPanel inc={i} />
         </div>
@@ -60,7 +60,7 @@ export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "f
         <Timeline events={tl.data?.events ?? []} />
       </Card>
       {view === "full" && (
-        <Link href="/incidents" className="inline-flex items-center gap-1 text-sm text-cyan hover:underline">
+        <Link href="/incidents" className="inline-flex items-center gap-1 text-sm text-accent hover:underline">
           <ArrowLeft className="size-4" aria-hidden /> Back to incidents
         </Link>
       )}

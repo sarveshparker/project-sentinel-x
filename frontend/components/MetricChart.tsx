@@ -12,11 +12,12 @@ import {
 } from "recharts";
 import type { HistoryPoint } from "@/lib/types";
 
-// Single-series charts: one metric, one axis, one series colour (cyan), threshold as a dashed rule.
-const SERIES = "#22d3ee";
-const GRID = "#1f2b47";
-const AXIS = "#7d8db0";
-const THRESH = "#eab308";
+// Single-series charts: one metric, one axis, one series colour (ink), threshold as a dashed rule.
+const SERIES = "#0a0a0a";
+const GRID = "#ececea";
+const AXIS = "#6e6e6e";
+const THRESH = "#b45309";
+const MONO = "var(--font-plex-mono), ui-monospace, monospace";
 
 export function MetricChart({
   points,
@@ -56,7 +57,7 @@ export function MetricChart({
           <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={SERIES} stopOpacity={0.28} />
+                <stop offset="0%" stopColor={SERIES} stopOpacity={0.1} />
                 <stop offset="100%" stopColor={SERIES} stopOpacity={0} />
               </linearGradient>
             </defs>
@@ -67,14 +68,14 @@ export function MetricChart({
               scale="time"
               domain={["dataMin", "dataMax"]}
               tickFormatter={(t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-              tick={{ fill: AXIS, fontSize: 11 }}
+              tick={{ fill: AXIS, fontSize: 10.5, fontFamily: MONO }}
               axisLine={false}
               tickLine={false}
               minTickGap={40}
             />
             <YAxis
               width={48}
-              tick={{ fill: AXIS, fontSize: 11 }}
+              tick={{ fill: AXIS, fontSize: 10.5, fontFamily: MONO }}
               axisLine={false}
               tickLine={false}
               tickFormatter={(v) => (axisFormat ?? format)(v)}
@@ -83,9 +84,9 @@ export function MetricChart({
             />
             <Tooltip
               cursor={{ stroke: AXIS, strokeWidth: 1 }}
-              contentStyle={{ background: "#0f1629", border: "1px solid #2b3a5c", borderRadius: 8, fontSize: 12 }}
-              labelStyle={{ color: "#b4c0d6" }}
-              itemStyle={{ color: "#e6edf7" }}
+              contentStyle={{ background: "#ffffff", border: "1px solid #0a0a0a", borderRadius: 0, fontSize: 12, fontFamily: MONO }}
+              labelStyle={{ color: "#6e6e6e" }}
+              itemStyle={{ color: "#0a0a0a" }}
               labelFormatter={(t) => new Date(t as number).toLocaleTimeString()}
               formatter={(v) => [v == null ? "—" : format(Number(v)), label]}
             />
@@ -95,19 +96,19 @@ export function MetricChart({
                 stroke={THRESH}
                 strokeDasharray="4 4"
                 strokeWidth={1}
-                label={{ value: `threshold ${format(threshold)}`, position: "insideTopRight", fill: "#b4c0d6", fontSize: 11 }}
+                label={{ value: `threshold ${format(threshold)}`, position: "insideTopRight", fill: THRESH, fontSize: 10.5, fontFamily: MONO }}
               />
             )}
             <Area
               type="monotone"
               dataKey="v"
               stroke={SERIES}
-              strokeWidth={2}
+              strokeWidth={1.75}
               fill={`url(#${gid})`}
               connectNulls={false}
               isAnimationActive={false}
               dot={false}
-              activeDot={{ r: 4, stroke: "#0f1629", strokeWidth: 2 }}
+              activeDot={{ r: 4, stroke: "#ffffff", strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>

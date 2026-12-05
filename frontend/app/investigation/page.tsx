@@ -9,7 +9,7 @@ export default function InvestigationPage() {
   return (
     <>
       <PageHeader
-        title="AI Investigation"
+        n={4} title="AI Investigation"
         subtitle="Evidence-based root-cause analysis. Every claim cites real metrics or logs, and the output is checked before anyone can act on it."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>

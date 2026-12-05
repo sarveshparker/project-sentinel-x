@@ -28,10 +28,10 @@ export function IncidentHeader({ inc }: { inc: IncidentDetail }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <div className="flex items-center gap-2 font-mono text-xs text-muted">
+        <div className="mono-label flex items-center gap-2 text-muted">
           {inc.code} · {inc.service} · detected {stamp(inc.detected_at)}
         </div>
-        <h1 className="mt-1 text-xl font-semibold tracking-tight">{inc.title}</h1>
+        <h1 className="mt-2 text-3xl font-medium leading-[0.98] tracking-[-0.035em] md:text-5xl">{inc.title}</h1>
       </div>
       <div className="flex items-center gap-2">
         <SeverityBadge severity={inc.severity} />
@@ -87,8 +87,8 @@ export function DiagnosisPanel({ inc }: { inc: IncidentDetail }) {
           <h3 className="text-xs font-medium uppercase tracking-wide text-muted">Summary</h3>
           <p className="mt-1 text-sm text-ink-2">{d.summary}</p>
         </div>
-        <div className="rounded-lg border border-cyan/25 bg-cyan/5 p-3">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-cyan">Probable root cause</h3>
+        <div className="rounded-lg border border-accent/25 bg-accent/5 p-3">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-accent">Probable root cause</h3>
           <p className="mt-1 text-[15px] font-medium leading-snug text-ink">{d.probable_root_cause}</p>
           <p className="mt-1 font-mono text-xs text-muted">category: {d.root_cause_category}</p>
         </div>
@@ -109,7 +109,7 @@ export function DiagnosisPanel({ inc }: { inc: IncidentDetail }) {
           <ul className="mt-2 space-y-1.5">
             {d.evidence.map((e, i) => (
               <li key={i} className="flex gap-2 text-sm">
-                <span className="mt-0.5 shrink-0 rounded bg-panel-2 px-1.5 font-mono text-xs text-cyan">{e.evidence_id}</span>
+                <span className="mt-0.5 shrink-0 rounded bg-panel-2 px-1.5 font-mono text-xs text-accent">{e.evidence_id}</span>
                 <span className="text-ink-2">{e.observation}</span>
               </li>
             ))}
@@ -195,12 +195,12 @@ export function EvidencePanel({ inc }: { inc: IncidentDetail }) {
         {other.length === 0 ? <Empty title="No evidence collected yet" /> : (
           <ul className="space-y-2">
             {other.map((e) => (
-              <li key={e.ref} className={cx("rounded-lg border px-3 py-2", cited.has(e.ref) ? "border-cyan/40 bg-cyan/5" : "border-line")}>
+              <li key={e.ref} className={cx("rounded-lg border px-3 py-2", cited.has(e.ref) ? "border-accent/40 bg-accent/5" : "border-line")}>
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="font-mono text-cyan">{e.ref}</span>
+                  <span className="font-mono text-accent">{e.ref}</span>
                   <span className="uppercase tracking-wide text-muted">{e.kind}</span>
                   {tag(e.ref)}
-                  {cited.has(e.ref) && <span className="ml-auto text-[11px] font-semibold uppercase text-cyan">cited</span>}
+                  {cited.has(e.ref) && <span className="ml-auto text-[11px] font-semibold uppercase text-accent">cited</span>}
                 </div>
                 <p className="mt-0.5 text-sm text-ink-2">{e.content}</p>
               </li>
@@ -212,12 +212,12 @@ export function EvidencePanel({ inc }: { inc: IncidentDetail }) {
         {logs.length === 0 ? <Empty title="No warning or error logs in the incident window" /> : (
           <ul className="space-y-2">
             {logs.map((e) => (
-              <li key={e.ref} className={cx("rounded-lg border px-3 py-2", cited.has(e.ref) ? "border-cyan/40 bg-cyan/5" : "border-line")}>
+              <li key={e.ref} className={cx("rounded-lg border px-3 py-2", cited.has(e.ref) ? "border-accent/40 bg-accent/5" : "border-line")}>
                 <div className="mb-1 flex items-center gap-2 text-xs">
-                  <span className="font-mono text-cyan">{e.ref}</span>
+                  <span className="font-mono text-accent">{e.ref}</span>
                   <span className="text-muted">{e.label}</span>
                   {tag(e.ref)}
-                  {cited.has(e.ref) && <span className="ml-auto text-[11px] font-semibold uppercase text-cyan">cited</span>}
+                  {cited.has(e.ref) && <span className="ml-auto text-[11px] font-semibold uppercase text-accent">cited</span>}
                 </div>
                 <pre className="overflow-x-auto whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-ink-2">{e.content}</pre>
               </li>
@@ -279,8 +279,8 @@ export function RecoveryPanel({ inc, onChange }: { inc: IncidentDetail; onChange
               <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Proposed operation</legend>
               {options.map((a) => (
                 <label key={a} className={cx("flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5",
-                  action === a ? "border-cyan/60 bg-cyan/5" : "border-line hover:border-line-strong")}>
-                  <input type="radio" name={`act-${inc.id}`} className="mt-1 accent-cyan" checked={action === a} onChange={() => setChoice(a)} />
+                  action === a ? "border-accent/60 bg-accent/5" : "border-line hover:border-line-strong")}>
+                  <input type="radio" name={`act-${inc.id}`} className="mt-1 accent-accent" checked={action === a} onChange={() => setChoice(a)} />
                   <span className="flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {ACTION_LABEL[a]}
@@ -300,7 +300,7 @@ export function RecoveryPanel({ inc, onChange }: { inc: IncidentDetail; onChange
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="Comment for the audit log (optional for approve, used as reason for reject)"
-                className="w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm outline-none focus:border-cyan"
+                className="w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm outline-none focus:border-ink"
                 maxLength={400}
               />
               <div className="flex flex-wrap gap-2">

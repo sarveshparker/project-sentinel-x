@@ -10,7 +10,7 @@ export default function ServicesPage() {
   const { data, error, loading } = useSharedPoll("services", api.services, 2500);
   return (
     <>
-      <PageHeader title="Services" subtitle="Health and resource usage of every component Sentinel observes. All values are measured live." />
+      <PageHeader n={2} title="Services" subtitle="Health and resource usage of every component Sentinel observes. All values are measured live." />
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
       <Card title="Service inventory" icon={Server}>
         <div className="overflow-x-auto">

@@ -5,10 +5,10 @@ import type { TimelineEvent } from "@/lib/types";
 import { cx } from "./ui";
 
 const ACTOR = {
-  system: { icon: Server, cls: "text-ink-2 bg-panel-2" },
-  ai: { icon: Bot, cls: "text-cyan bg-cyan/10" },
-  operator: { icon: User, cls: "text-teal bg-teal/10" },
-  agent: { icon: Cpu, cls: "text-blue bg-blue/10" },
+  system: { icon: Server, cls: "text-muted border border-line-strong" },
+  ai: { icon: Bot, cls: "text-bg bg-ink" },
+  operator: { icon: User, cls: "text-ink border border-ink" },
+  agent: { icon: Cpu, cls: "text-ink bg-panel-2" },
 };
 
 const BAD = new Set(["recovery_failed", "verification_failed", "investigation_failed", "recovery_denied", "agent_offline"]);
@@ -29,9 +29,9 @@ export function Timeline({ events, showIncident }: { events: TimelineEvent[]; sh
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
                 <time className="font-mono">{clock(e.ts)}</time>
-                <span className="uppercase tracking-wide">{e.actor}</span>
+                <span className="mono-label">{e.actor}</span>
                 {showIncident && e.incident_id && (
-                  <Link href={`/incidents/${e.incident_id}`} className="font-mono text-cyan hover:underline">
+                  <Link href={`/incidents/${e.incident_id}`} className="font-mono text-ink underline underline-offset-2 hover:opacity-60">
                     INC-{String(e.incident_id).padStart(4, "0")}
                   </Link>
                 )}
