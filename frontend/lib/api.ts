@@ -1,0 +1,92 @@
+// Centralized API client. Every backend call goes through here.
+import type {
+  Action,
+  AuditEntry,
+  HistoryPoint,
+  IncidentDetail,
+  IncidentSummary,
+  MetricsSnapshot,
+  Operation,
+  Scenario,
+  ServiceRow,
+  SettingsInfo,
+  StatusInfo,
+  Thresholds,
+  TimelineEvent,
+} from "./types";
+import { getOperator } from "./operator";
+
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit & { operator?: boolean } = {}): Promise<T> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (init.operator) {
+    const op = getOperator();
+    if (!op) throw new ApiError(401, "Operator sign-in required");
+    headers["x-operator-key"] = op.key;
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...init, headers, cache: "no-store" });
+  } catch {
+    throw new ApiError(0, `Cannot reach the Sentinel backend at ${API_URL}`);
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail ?? body);
+    throw new ApiError(res.status, detail || res.statusText);
+  }
+  return body as T;
+}
+
+const post = <T>(path: string, body?: unknown) =>
+  request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, operator: true });
+
+export const api = {
+  // public, read-only
+  health: () => request<{ status: string; version: string; environment: string; agent_online: boolean }>("/health"),
+  status: () => request<StatusInfo>("/api/status"),
+  metrics: () => request<MetricsSnapshot>("/api/metrics"),
+  history: (service?: string, minutes = 10) =>
+    request<{ service: string; points: HistoryPoint[] }>(
+      `/api/metrics/history?minutes=${minutes}${service ? `&service=${encodeURIComponent(service)}` : ""}`,
+    ),
+  services: () => request<{ services: ServiceRow[] }>("/api/services"),
+  logs: (limit = 100) => request<{ service: string; lines: { ts: string; line: string }[] }>(`/api/logs?limit=${limit}`),
+  incidents: (status: "all" | "active" | "resolved" = "all", limit = 50) =>
+    request<{ incidents: IncidentSummary[] }>(`/api/incidents?status=${status}&limit=${limit}`),
+  incident: (id: number) => request<IncidentDetail>(`/api/incidents/${id}`),
+  timeline: (id: number) => request<{ events: TimelineEvent[] }>(`/api/incidents/${id}/timeline`),
+  events: (limit = 30) => request<{ events: TimelineEvent[] }>(`/api/events?limit=${limit}`),
+  operations: (limit = 50) => request<{ operations: Operation[] }>(`/api/recovery/operations?limit=${limit}`),
+  audit: (limit = 50) => request<{ entries: AuditEntry[] }>(`/api/audit?limit=${limit}`),
+  settings: () => request<SettingsInfo>("/api/settings"),
+
+  // operator-only (server verifies the key on every call)
+  verifyOperator: (key: string) =>
+    fetch(`${API_URL}/api/auth/verify`, { method: "POST", headers: { "x-operator-key": key } }).then((r) => r.ok),
+  injectFailure: (scenario: Scenario) =>
+    post<{ operation_id: number; agent_online: boolean }>("/api/demo/inject-failure", { scenario }),
+  investigate: (id: number) => post<{ status: string }>(`/api/incidents/${id}/investigate`),
+  approve: (id: number, action: Action | string, operator: string, comment?: string) =>
+    post<{ approval_id: number }>(`/api/incidents/${id}/approve`, { action, operator, comment }),
+  reject: (id: number, operator: string, reason: string) =>
+    post<{ approval_id: number }>(`/api/incidents/${id}/reject`, { operator, reason }),
+  recover: (id: number, approvalId?: number) =>
+    post<{ operation: Operation; agent_online: boolean }>(`/api/incidents/${id}/recover`, { approval_id: approvalId }),
+  updateThresholds: (t: Partial<Thresholds>) =>
+    request<{ thresholds: Thresholds }>("/api/settings/thresholds", {
+      method: "PUT",
+      body: JSON.stringify(t),
+      operator: true,
+    }),
+};

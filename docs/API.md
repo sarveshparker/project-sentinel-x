@@ -1,0 +1,63 @@
+# Sentinel X — API reference
+
+Base URL: `http://localhost:8000` locally, or your Render URL. Interactive OpenAPI docs: **`/docs`**.
+
+Auth:
+- **Public** (read-only): no headers.
+- **Operator**: header `X-Operator-Key: <OPERATOR_API_KEY>`. Missing or wrong → `401`; key not configured on server → `503`.
+- **Agent**: header `Authorization: Bearer <AGENT_TOKEN>`.
+
+Errors are JSON: `{"detail": "<message>"}`.
+
+## Required endpoints
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/health` | public | Control-plane liveness: `{status, version, environment, uptime_s, agent_online, time}` |
+| GET | `/api/metrics` | public | Snapshot: `overall` status, `target` (latest sample + status + 10-min availability), `control_plane`, `agent`, `thresholds`, `incidents` counts + avg recovery time |
+| GET | `/api/services` | public | Service inventory: demo app, control plane, agent, Prometheus. Status, CPU, memory, p95, error rate, availability, uptime, last check |
+| GET | `/api/incidents?status=all\|active\|resolved&limit=50` | public | Incident summaries, newest first |
+| GET | `/api/incidents/{id}` | public | Full incident: `diagnosis`, `diagnoses[]`, `evidence[]`, `approvals[]`, `operations[]`, `verifications[]` |
+| GET | `/api/incidents/{id}/timeline` | public | Ordered timeline events `{ts, kind, actor, message, data}` |
+| POST | `/api/demo/inject-failure` | operator | Body `{"scenario": "cpu_hog"\|"memory_leak"\|"error_storm"\|"crash"\|"bad_config"}` → `202 {operation_id}`. Queued for the local agent |
+| POST | `/api/incidents/{id}/investigate` | operator | Re-runs the AI investigation → `202`. `409` if one is already running or recovery is in progress |
+| POST | `/api/incidents/{id}/approve` | operator | Body `{"action": "restart_container", "operator": "Name", "comment": "…"}` → `{approval_id, expires_at}`. `400` if not allowlisted or not proposed. `409` if the incident is not awaiting approval |
+| POST | `/api/incidents/{id}/recover` | operator | Body `{"approval_id": 1}` (optional) → `202 {operation}`. `403` without a valid unused approval. `409` if already in progress |
+
+## Additional endpoints
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/api/incidents/{id}/reject` | operator | `{"operator", "reason"}`. Records a rejection |
+| GET | `/api/metrics/history?service=&minutes=10` | public | Time series for charts (≤300 points) |
+| GET | `/api/events?limit=30` | public | Recent events across all incidents |
+| GET | `/api/logs?limit=100` | public | Recent demo-app log lines |
+| GET | `/api/recovery/operations` | public | Operation history |
+| GET | `/api/audit` | public | Security audit log |
+| GET | `/api/status` | public | Backend, AI (model chain, last error, counts), agent and security configuration |
+| GET | `/api/settings` | public | Thresholds, monitoring config, allowlist, timeouts (no secrets) |
+| PUT | `/api/settings/thresholds` | operator | Partial update of thresholds (validated ranges) |
+| POST | `/api/auth/verify` | operator | `200` if the key is valid (used by the sign-in dialog) |
+
+## Agent protocol
+
+| Method | Path | Body / response |
+|---|---|---|
+| POST | `/api/agent/telemetry` | `{agent_id, executor: "docker"\|"process", prometheus_status, services: [ServiceTelemetry]}` → `{accepted, incidents_opened}` |
+| POST | `/api/agent/jobs/claim?agent_id=` | → `{jobs: [{id, action, target, params, timeout_s}]}`. Marks them dispatched |
+| POST | `/api/agent/jobs/{id}/result?agent_id=` | `{status: "succeeded"\|"failed", output, error}` → the operation. `409` if not dispatched |
+
+`ServiceTelemetry`: `service, cpu_percent, memory_mb, memory_percent, latency_p50_ms, latency_p95_ms, error_rate (0–1),
+request_rate, availability (0–1), health ("healthy"|"degraded"|"down"|"unknown"), health_detail[], container_status,
+restart_count, uptime_s, pid, prometheus{}, sources{}, logs[{ts, line}]`.
+
+## Example: the whole loop with curl
+
+```bash
+K="X-Operator-Key: $OPERATOR_API_KEY"; J="content-type: application/json"
+curl -X POST localhost:8000/api/demo/inject-failure -H "$K" -H "$J" -d '{"scenario":"cpu_hog"}'
+curl localhost:8000/api/incidents?status=active            # wait for status awaiting_approval
+curl -X POST localhost:8000/api/incidents/1/approve -H "$K" -H "$J" -d '{"action":"restart_container","operator":"Me"}'
+curl -X POST localhost:8000/api/incidents/1/recover -H "$K" -H "$J" -d '{}'
+curl localhost:8000/api/incidents/1 | python3 -m json.tool  # verifications[-1].status == "passed"
+```

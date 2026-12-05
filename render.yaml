@@ -1,0 +1,32 @@
+# Render Blueprint — deploys the Sentinel control plane (FastAPI) as a public web service.
+# The cloud backend has NO Docker access. The local recovery agent connects to it outbound.
+services:
+  - type: web
+    name: sentinel-x-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
+      - key: GEMINI_MODELS
+        value: gemini-flash-latest,gemini-2.5-flash,gemini-2.5-flash-lite
+      # Set these three in the Render dashboard (never commit them):
+      - key: OPERATOR_API_KEY
+        sync: false
+      - key: AGENT_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      # Your Vercel URL, e.g. https://sentinel-x.vercel.app (comma-separate several)
+      - key: CORS_ORIGINS
+        sync: false
+      # Optional: allow your project's Vercel preview URLs, e.g. https://sentinel-x-[a-z0-9-]+\.vercel\.app
+      - key: CORS_ORIGIN_REGEX
+        sync: false

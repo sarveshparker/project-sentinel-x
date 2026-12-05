@@ -1,0 +1,33 @@
+# Local demo environment for PROJECT SENTINEL X.
+# Runs the monitored application and Prometheus. The recovery agent runs on the host
+# (python -m agent) so the Docker socket is never exposed to a container or the internet.
+name: sentinel-demo
+
+services:
+  demo-app:
+    build: ./demo-app
+    container_name: sentinel-demo-app        # the ONLY container the agent may restart
+    labels:
+      sentinel.managed: "true"
+    environment:
+      SERVICE_NAME: shopfront-api
+      CHAOS_TOKEN: ${CHAOS_TOKEN:?set CHAOS_TOKEN in .env}
+      MEMORY_BUDGET_MB: "512"
+    ports:
+      - "127.0.0.1:8001:8001"                # bound to localhost only
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 640m
+    restart: "no"                            # recovery is Sentinel's job, not Docker's
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: sentinel-prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - demo-app

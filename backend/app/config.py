@@ -1,0 +1,68 @@
+"""Central configuration. Every secret comes from the environment — never hardcode keys."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+# Local development: load the repo-root .env (Render/Vercel inject real env vars instead).
+load_dotenv(BACKEND_DIR.parent / ".env", override=False)
+load_dotenv(BACKEND_DIR / ".env", override=False)
+
+
+def _list(name: str, default: str) -> list[str]:
+    return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
+
+
+@dataclass
+class Settings:
+    environment: str = os.getenv("ENVIRONMENT", "development")
+    database_url: str = os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'sentinel.db'}")
+    cors_origins: list[str] = field(
+        default_factory=lambda: _list("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    )
+    cors_origin_regex: str | None = os.getenv("CORS_ORIGIN_REGEX") or None
+
+    # --- secrets (all optional at boot; features fail CLOSED when missing)
+    operator_api_key: str = os.getenv("OPERATOR_API_KEY", "")
+    agent_token: str = os.getenv("AGENT_TOKEN", "")
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+    # Model chain: tried in order; the first one that answers with valid JSON wins.
+    # If every model fails, the deterministic rule engine takes over (labelled "rule-based").
+    gemini_models: list[str] = field(
+        default_factory=lambda: _list("GEMINI_MODELS", "gemini-flash-latest,gemini-2.5-flash,gemini-2.5-flash-lite")
+    )
+    ai_timeout_s: float = float(os.getenv("AI_TIMEOUT_S", "25"))
+
+    # --- the single service Sentinel is authorised to recover
+    demo_service: str = os.getenv("DEMO_SERVICE", "shopfront-api")
+    demo_container: str = "sentinel-demo-app"  # fixed identity; deliberately not configurable
+
+    # --- runtime timings
+    agent_offline_after_s: float = 15.0
+    job_dispatch_timeout_s: float = float(os.getenv("JOB_DISPATCH_TIMEOUT_S", "60"))
+    job_execution_timeout_s: float = float(os.getenv("JOB_EXECUTION_TIMEOUT_S", "45"))
+    approval_ttl_s: float = 600.0
+    sample_retention_minutes: int = 120
+
+    @property
+    def gemini_model(self) -> str:
+        return self.gemini_models[0] if self.gemini_models else "none"
+
+
+settings = Settings()
+
+# Default anomaly thresholds (editable at runtime from the Settings page; persisted in SQLite).
+DEFAULT_THRESHOLDS: dict[str, float] = {
+    "cpu_percent": 85.0,
+    "memory_percent": 75.0,
+    "latency_p95_ms": 800.0,
+    "error_rate": 0.10,
+    "consecutive_samples": 3,
+    "zscore": 4.0,
+    "verify_samples": 5,
+    "verify_timeout_s": 90,
+}

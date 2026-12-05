@@ -1,0 +1,94 @@
+"""Telemetry ingest: the hot path that turns raw samples into incidents.
+
+agent push → persist sample → anomaly detection → open/correlate incident → AI investigation
+                                              ↘ recovery verification / auto-resolution
+"""
+from __future__ import annotations
+
+import time
+from collections import defaultdict
+from datetime import timedelta
+
+from sqlalchemy import delete
+
+from app.ai.investigator import start_investigation
+from app.anomaly.detector import detector
+from app.config import settings
+from app.database import unit_of_work
+from app.database.models import MetricSample
+from app.incidents.service import active_incident, audit, get_thresholds, now, open_or_correlate, timeline
+from app.monitoring.store import live, self_metrics
+from app.recovery.service import verification_step
+from app.schemas import TelemetryPush
+
+_clean_streak: dict[str, int] = defaultdict(int)
+_last_prune = 0.0
+
+
+def ingest(push: TelemetryPush) -> dict:
+    a = live.agent
+    if not a.online:
+        a.connected_since = time.time()
+        with unit_of_work() as db:
+            timeline(db, None, "agent_connected", "agent",
+                     f"Recovery agent '{push.agent_id}' connected (executor: {push.executor})")
+    a.agent_id, a.executor, a.prometheus_status, a.last_seen = push.agent_id, push.executor, push.prometheus_status, time.time()
+
+    to_investigate: list[int] = []
+    opened: list[str] = []
+    for svc in push.services:
+        sample = svc.model_dump(exclude={"logs"})
+        live.record(svc.service, sample, [l.model_dump() for l in svc.logs])
+        with unit_of_work() as db:
+            th = get_thresholds(db)
+            db.add(MetricSample(service=svc.service, data=sample))
+            verification_step(db, svc.service, {**sample, "ts": time.time()})
+
+            signals = [s.as_dict() for s in detector.evaluate(svc.service, sample, th)]
+            inc = active_incident(db, svc.service)
+            if signals:
+                _clean_streak[svc.service] = 0
+                inc, created = open_or_correlate(db, svc.service, signals)
+                if created:
+                    db.flush()
+                    to_investigate.append(inc.id)
+                    opened.append(inc.code)
+            elif detector.breaches(sample, th) or sample.get("health") != "healthy":
+                _clean_streak[svc.service] = 0
+            else:
+                _clean_streak[svc.service] += 1
+                # Metrics went back to normal on their own while nobody acted → auto-resolve.
+                if inc and inc.status in ("open", "awaiting_approval", "rejected") \
+                        and _clean_streak[svc.service] >= int(th["verify_samples"]) * 3:
+                    inc.status = "auto_resolved"
+                    inc.recovery_status = "not_required"
+                    inc.resolved_at = now()
+                    timeline(db, inc.id, "auto_resolved", "system",
+                             f"Metrics returned to normal for {_clean_streak[svc.service]} consecutive samples "
+                             "without intervention; incident auto-resolved")
+    for iid in to_investigate:
+        start_investigation(iid, "automatic, on detection")
+    return {"accepted": len(push.services), "incidents_opened": opened}
+
+
+def supervisor_tick() -> list[int]:
+    """Periodic housekeeping (every 2 s): self-metrics, agent liveness, timeouts, retention."""
+    global _last_prune
+    from app.recovery.service import supervise
+
+    sm = self_metrics()
+    live.record(sm["service"], sm, [])
+    with unit_of_work() as db:
+        db.add(MetricSample(service=sm["service"], data=sm))
+        a = live.agent
+        if a.last_seen and not a.online and a.connected_since:
+            a.connected_since = 0.0
+            timeline(db, None, "agent_offline", "system",
+                     f"Recovery agent '{a.agent_id}' stopped reporting (> {settings.agent_offline_after_s:.0f}s)")
+            audit(db, "system", "agent_offline", a.agent_id or "agent", "failed")
+        reinvestigate = supervise(db)
+        if time.time() - _last_prune > 60:
+            _last_prune = time.time()
+            db.execute(delete(MetricSample).where(
+                MetricSample.ts < now() - timedelta(minutes=settings.sample_retention_minutes)))
+    return reinvestigate

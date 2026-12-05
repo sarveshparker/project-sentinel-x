@@ -1,0 +1,277 @@
+// Mirrors backend/app/schemas.py + serializers in backend/app/incidents/service.py
+
+export type Health = "healthy" | "degraded" | "down" | "unknown";
+export type ServiceStatus = "healthy" | "warning" | "degraded" | "down" | "unknown" | "inactive";
+export type OverallStatus = "healthy" | "warning" | "degraded" | "critical" | "unknown";
+export type Severity = "low" | "medium" | "high" | "critical";
+export type IncidentStatus =
+  | "open"
+  | "investigating"
+  | "awaiting_approval"
+  | "recovering"
+  | "verifying"
+  | "recovered"
+  | "recovery_failed"
+  | "rejected"
+  | "auto_resolved";
+export type Action = "restart_container" | "rollback_config" | "monitor_only" | "manual_investigation";
+export type Scenario = "cpu_hog" | "memory_leak" | "error_storm" | "crash" | "bad_config";
+
+export interface Sample {
+  service: string;
+  cpu_percent?: number | null;
+  memory_mb?: number | null;
+  memory_percent?: number | null;
+  latency_p50_ms?: number | null;
+  latency_p95_ms?: number | null;
+  error_rate?: number | null;
+  request_rate?: number | null;
+  availability?: number | null;
+  health: Health;
+  health_detail?: string[];
+  container_status?: string | null;
+  restart_count?: number | null;
+  uptime_s?: number | null;
+  pid?: number | null;
+  prometheus?: Record<string, number | null>;
+  sources?: Record<string, string>;
+  collected_at?: string;
+  age_s?: number;
+}
+
+export interface Thresholds {
+  cpu_percent: number;
+  memory_percent: number;
+  latency_p95_ms: number;
+  error_rate: number;
+  consecutive_samples: number;
+  zscore: number;
+  verify_samples: number;
+  verify_timeout_s: number;
+}
+
+export interface MetricsSnapshot {
+  generated_at: string;
+  overall: { status: OverallStatus; reason: string };
+  target: { service: string; status: ServiceStatus; reason: string; availability_10m: number | null; sample: Sample | null };
+  control_plane: Sample | null;
+  agent: { online: boolean; executor: string | null; prometheus: string };
+  thresholds: Thresholds;
+  incidents: { active: number; recovered: number; auto_resolved: number; total: number; mttr_avg_s: number | null };
+}
+
+export interface HistoryPoint {
+  ts: string;
+  cpu_percent: number | null;
+  memory_percent: number | null;
+  memory_mb: number | null;
+  latency_p50_ms: number | null;
+  latency_p95_ms: number | null;
+  error_rate: number | null;
+  request_rate: number | null;
+  health: Health | null;
+}
+
+export interface ServiceRow {
+  name: string;
+  kind: string;
+  status: ServiceStatus;
+  detail: string;
+  cpu_percent: number | null;
+  memory_mb: number | null;
+  memory_percent: number | null;
+  latency_p95_ms: number | null;
+  error_rate: number | null;
+  uptime_s: number | null;
+  availability?: number | null;
+  last_check: string | null;
+  container?: string;
+  executor?: string | null;
+  container_status?: string | null;
+  sources?: Record<string, string>;
+}
+
+export interface Signal {
+  metric: string;
+  kind: "threshold" | "statistical" | "health";
+  value: number | string;
+  threshold: number | string | null;
+  message: string;
+}
+
+export interface Evaluation {
+  schema_valid: boolean;
+  cited: number;
+  valid_citations: number;
+  invalid_citations: string[];
+  grounding_score: number;
+  action_allowed: boolean;
+  rule_category: string | null;
+  rule_agreement: boolean | null;
+  original_confidence: number;
+  adjusted_confidence: number;
+  flags: string[];
+  verdict: "trusted" | "needs_review";
+}
+
+export interface Diagnosis {
+  id: number;
+  run: number;
+  created_at: string;
+  engine: string;
+  fallback_reason: string | null;
+  latency_ms: number;
+  summary: string;
+  probable_root_cause: string;
+  root_cause_category: string;
+  evidence: { evidence_id: string; observation: string }[];
+  affected_services: string[];
+  severity: Severity;
+  confidence: number;
+  recommended_action: Action;
+  action_rationale: string;
+  risk_level: "low" | "medium" | "high";
+  verification_criteria: string[];
+  alternative_actions: Action[];
+  uncertainty_notes: string;
+  evaluation: Evaluation;
+}
+
+export interface EvidenceItem {
+  ref: string;
+  kind: string;
+  label: string;
+  content: string;
+  data: Record<string, unknown>;
+  captured_at: string;
+}
+
+export interface Operation {
+  id: number;
+  incident_id: number | null;
+  action: string;
+  target: string;
+  params: Record<string, unknown>;
+  status: "queued" | "dispatched" | "succeeded" | "failed" | "timed_out";
+  requested_by: string;
+  queued_at: string;
+  dispatched_at: string | null;
+  finished_at: string | null;
+  output: string | null;
+  error: string | null;
+  before_metrics: Partial<Sample>;
+}
+
+export interface Check {
+  name: string;
+  expected: string;
+  observed: string | null;
+  passed: boolean;
+}
+
+export interface VerificationRec {
+  id: number;
+  operation_id: number;
+  status: "running" | "passed" | "failed";
+  started_at: string;
+  finished_at: string | null;
+  healthy_streak: number;
+  samples_seen: number;
+  checks: Check[];
+  before: Partial<Sample>;
+  after: Partial<Sample>;
+  reason: string | null;
+}
+
+export interface ApprovalRec {
+  id: number;
+  action: string;
+  decision: "approved" | "rejected";
+  operator: string;
+  comment: string | null;
+  created_at: string;
+  expires_at: string | null;
+  consumed: boolean;
+}
+
+export interface IncidentSummary {
+  id: number;
+  code: string;
+  title: string;
+  service: string;
+  severity: Severity;
+  status: IncidentStatus;
+  detected_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+  root_cause: string | null;
+  root_cause_category: string | null;
+  recovery_status: string;
+  recovery_duration_s: number | null;
+  attempts: number;
+  signals: Signal[];
+  recommended_action: Action | null;
+  diagnosis_engine: string | null;
+  confidence: number | null;
+}
+
+export interface IncidentDetail extends IncidentSummary {
+  diagnosis: Diagnosis | null;
+  diagnoses: Diagnosis[];
+  evidence: EvidenceItem[];
+  approvals: ApprovalRec[];
+  operations: Operation[];
+  verifications: VerificationRec[];
+}
+
+export interface TimelineEvent {
+  id: number;
+  incident_id: number | null;
+  ts: string;
+  kind: string;
+  actor: "system" | "ai" | "operator" | "agent";
+  message: string;
+  data: Record<string, unknown>;
+}
+
+export interface StatusInfo {
+  backend: { version: string; environment: string; uptime_s: number; database: string };
+  ai: {
+    provider: string;
+    model: string;
+    models: string[];
+    configured: boolean;
+    last_engine: string | null;
+    last_ok_at: string | null;
+    last_error: string | null;
+    calls: number;
+    fallbacks: number;
+    fallback: string;
+  };
+  agent: { online: boolean; agent_id: string | null; executor: string | null; prometheus: string; last_seen_s: number | null };
+  security: { operator_auth_configured: boolean; agent_auth_configured: boolean };
+}
+
+export interface SettingsInfo {
+  thresholds: Thresholds;
+  monitoring: Record<string, number | string>;
+  recovery: {
+    allowlist: Record<string, { label: string; risk: string; requires_approval: boolean; description: string }>;
+    target_container: string;
+    approval_ttl_s: number;
+    job_dispatch_timeout_s: number;
+    job_execution_timeout_s: number;
+  };
+  ai: { provider: string; model: string; models: string[]; configured: boolean };
+  cors_origins: string[];
+}
+
+export interface AuditEntry {
+  id: number;
+  ts: string;
+  actor: string;
+  action: string;
+  target: string;
+  outcome: string;
+  detail: string | null;
+}

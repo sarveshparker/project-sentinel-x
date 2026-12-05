@@ -1,0 +1,69 @@
+"use client";
+
+import { ArrowLeft, ListOrdered } from "lucide-react";
+import Link from "next/link";
+import { usePoll } from "@/hooks/usePoll";
+import { api } from "@/lib/api";
+import {
+  DiagnosisHistory,
+  DiagnosisPanel,
+  EvaluationPanel,
+  EvidencePanel,
+  IncidentHeader,
+  RecoveryPanel,
+  VerificationPanel,
+} from "./incident";
+import { Lifecycle } from "./Lifecycle";
+import { Timeline } from "./Timeline";
+import { Card, ErrorNote, Skeleton } from "./ui";
+
+/** Full incident view: lifecycle, diagnosis, evidence, recovery, verification, timeline. */
+export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "full" | "investigation" | "recovery" }) {
+  const inc = usePoll(() => api.incident(id), 2000, [id]);
+  const tl = usePoll(() => api.timeline(id), 2500, [id]);
+  const refresh = () => {
+    inc.refresh();
+    tl.refresh();
+  };
+
+  if (inc.error && !inc.data) return <ErrorNote>{inc.error}</ErrorNote>;
+  if (!inc.data) return <Skeleton className="h-96" />;
+  const i = inc.data;
+
+  return (
+    <div className="space-y-5">
+      <IncidentHeader inc={i} />
+      <Card><div className="p-4"><Lifecycle inc={i} /></div></Card>
+
+      {view !== "recovery" && (
+        <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
+          <DiagnosisPanel inc={i} />
+          <div className="space-y-5">
+            <EvaluationPanel inc={i} />
+            {view === "full" && <RecoveryPanel inc={i} onChange={refresh} />}
+            <DiagnosisHistory inc={i} />
+          </div>
+        </div>
+      )}
+
+      {view === "recovery" && (
+        <div className="grid gap-5 xl:grid-cols-2">
+          <RecoveryPanel inc={i} onChange={refresh} />
+          <DiagnosisPanel inc={i} />
+        </div>
+      )}
+
+      {view !== "investigation" && <VerificationPanel inc={i} />}
+      {view !== "recovery" && <EvidencePanel inc={i} />}
+
+      <Card title="Incident timeline" icon={ListOrdered}>
+        <Timeline events={tl.data?.events ?? []} />
+      </Card>
+      {view === "full" && (
+        <Link href="/incidents" className="inline-flex items-center gap-1 text-sm text-cyan hover:underline">
+          <ArrowLeft className="size-4" aria-hidden /> Back to incidents
+        </Link>
+      )}
+    </div>
+  );
+}
