@@ -9,13 +9,13 @@ import time
 from collections import defaultdict
 from datetime import timedelta
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from app.ai.investigator import start_investigation
 from app.anomaly.detector import detector
 from app.config import settings
 from app.database import unit_of_work
-from app.database.models import MetricSample
+from app.database.models import AuditLog, MetricSample
 from app.incidents.service import active_incident, audit, get_thresholds, now, open_or_correlate, timeline
 from app.monitoring.store import live, self_metrics
 from app.recovery.service import verification_step
@@ -76,6 +76,22 @@ def ingest(push: TelemetryPush) -> dict:
     return {"accepted": len(push.services), "incidents_opened": opened}
 
 
+# SEC-008: failed-credential rows come from unauthenticated clients, so their volume is not under our control.
+# Keep them for a day and never more than the newest AUTH_DENIAL_CAP; every other audit row is kept.
+AUTH_DENIAL_ACTIONS = ("operator_auth", "agent_auth")
+AUTH_DENIAL_RETENTION = timedelta(hours=24)
+AUTH_DENIAL_CAP = 2000
+
+
+def prune_auth_denials(db) -> None:
+    is_denial = AuditLog.action.in_(AUTH_DENIAL_ACTIONS)
+    db.execute(delete(AuditLog).where(is_denial, AuditLog.ts < now() - AUTH_DENIAL_RETENTION))
+    cutoff = db.scalar(select(AuditLog.id).where(is_denial).order_by(AuditLog.id.desc())
+                       .offset(AUTH_DENIAL_CAP).limit(1))
+    if cutoff is not None:
+        db.execute(delete(AuditLog).where(is_denial, AuditLog.id <= cutoff))
+
+
 def supervisor_tick() -> list[int]:
     """Periodic housekeeping (every 2 s): self-metrics, agent liveness, timeouts, retention."""
     global _last_prune
@@ -96,4 +112,5 @@ def supervisor_tick() -> list[int]:
             _last_prune = time.time()
             db.execute(delete(MetricSample).where(
                 MetricSample.ts < now() - timedelta(minutes=settings.sample_retention_minutes)))
+            prune_auth_denials(db)
     return reinvestigate

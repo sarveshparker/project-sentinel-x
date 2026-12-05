@@ -58,47 +58,52 @@ class RateLimiter:
             self._hits.clear()
 
 
-# SEC-006: brute-force protection for the operator key. 10 sign-in checks per minute per IP on /api/auth/verify,
-# and 10 failed operator-key checks per minute per IP on any operator endpoint.
-verify_limiter = RateLimiter(10)
+# SEC-006 / SEC-008: brute-force and flood protection. At most 10 failed credential checks per minute per client IP,
+# counted separately for the operator key and the agent token. Only FAILURES count and only failures are throttled:
+# a request carrying the correct secret is always accepted, so someone sharing the operator's IP (venue Wi-Fi, NAT)
+# cannot lock the real operator or agent out by spamming bad guesses. This is safe because both secrets are long
+# random values (Render generateValue / secrets.token_urlsafe): the limiter exists to cap noise and audit-log growth,
+# not to make a guessable key safe. Once an IP is over the limit its further failures are rejected with 429 and are
+# NOT written to the audit log, so an unauthenticated client cannot grow the database without bound.
 failed_auth_limiter = RateLimiter(10)
+failed_agent_limiter = RateLimiter(10)
 
 
-def _too_many(retry_after: int) -> HTTPException:
-    return HTTPException(429, "too many operator-key attempts; try again later",
+def _too_many(retry_after: int, what: str = "operator-key") -> HTTPException:
+    return HTTPException(429, f"too many {what} attempts; try again later",
                          headers={"Retry-After": str(retry_after)})
+
+
+def _matches(given: str | None, secret: str) -> bool:
+    return bool(given) and hmac.compare_digest(given.encode(), secret.encode())
 
 
 def require_operator(request: Request, x_operator_key: str | None = Header(default=None)) -> str:
     if not settings.operator_api_key:
         raise HTTPException(503, "operator actions disabled: OPERATOR_API_KEY is not configured on the server")
+    if _matches(x_operator_key, settings.operator_api_key):
+        return "operator"
     ip = _client(request)
     wait = failed_auth_limiter.retry_after(ip)
     if wait:
         raise _too_many(wait)
-    if not x_operator_key or not hmac.compare_digest(x_operator_key, settings.operator_api_key):
-        failed_auth_limiter.hit(ip)
-        with unit_of_work() as db:
-            audit(db, f"ip:{ip}", "operator_auth", request.url.path, "denied", "invalid operator key")
-        raise HTTPException(401, "invalid or missing operator key")
-    return "operator"
-
-
-def limit_verify(request: Request) -> None:
-    """Rate limit for the sign-in check itself (counted whether the key is right or wrong)."""
-    ip = _client(request)
-    wait = verify_limiter.retry_after(ip)
-    if wait:
-        raise _too_many(wait)
-    verify_limiter.hit(ip)
+    failed_auth_limiter.hit(ip)
+    with unit_of_work() as db:
+        audit(db, f"ip:{ip}", "operator_auth", request.url.path, "denied", "invalid operator key")
+    raise HTTPException(401, "invalid or missing operator key")
 
 
 def require_agent(request: Request, authorization: str | None = Header(default=None)) -> str:
     if not settings.agent_token:
         raise HTTPException(503, "agent channel disabled: AGENT_TOKEN is not configured on the server")
     token = authorization.removeprefix("Bearer ").strip() if authorization else ""
-    if not token or not hmac.compare_digest(token, settings.agent_token):
-        with unit_of_work() as db:
-            audit(db, f"ip:{_client(request)}", "agent_auth", request.url.path, "denied", "invalid agent token")
-        raise HTTPException(401, "invalid agent token")
-    return "agent"
+    if _matches(token, settings.agent_token):
+        return "agent"
+    ip = _client(request)
+    wait = failed_agent_limiter.retry_after(ip)
+    if wait:
+        raise _too_many(wait, "agent-token")
+    failed_agent_limiter.hit(ip)
+    with unit_of_work() as db:
+        audit(db, f"ip:{ip}", "agent_auth", request.url.path, "denied", "invalid agent token")
+    raise HTTPException(401, "invalid agent token")

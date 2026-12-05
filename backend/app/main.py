@@ -93,6 +93,60 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
+class BodySizeLimitMiddleware:
+    """SEC-007: FastAPI reads and JSON-parses a request body BEFORE dependencies such as the auth check run, so without
+    a cap an unauthenticated client could make the server buffer and parse arbitrarily large bodies (memory DoS on a
+    512 MB instance). Reject anything over MAX_BODY_BYTES with 413 here, before the app sees it: first from the
+    declared Content-Length, then by counting the bytes actually streamed (chunked uploads have no Content-Length)."""
+
+    def __init__(self, app, max_bytes: int):
+        self.app, self.max_bytes = app, max_bytes
+
+    @staticmethod
+    async def _reject(send, status: int, detail: str) -> None:
+        body = ('{"detail":"%s"}' % detail).encode()
+        await send({"type": "http.response.start", "status": status,
+                    "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()),
+                                (b"connection", b"close")]})
+        await send({"type": "http.response.body", "body": body})
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
+            return await self.app(scope, receive, send)
+        declared = dict(scope.get("headers") or []).get(b"content-length")
+        if declared is not None:
+            try:
+                size = int(declared)
+            except ValueError:
+                return await self._reject(send, 400, "invalid content-length")
+            if size > self.max_bytes:
+                return await self._reject(send, 413, f"request body too large (max {self.max_bytes} bytes)")
+        chunks, total = [], 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            total += len(chunk)
+            if total > self.max_bytes:
+                return await self._reject(send, 413, f"request body too large (max {self.max_bytes} bytes)")
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+        replayed = False
+
+        async def replay():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": b"".join(chunks), "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
+# Innermost first: the size check runs inside the security-header and CORS layers, so a 413 still carries them.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,

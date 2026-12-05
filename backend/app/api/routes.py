@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.ai.investigator import ai_status, start_investigation
 from app.ai.schema import EXECUTABLE_ACTIONS
 from app.anomaly.detector import detector
-from app.api.deps import limit_verify, require_agent, require_operator
+from app.api.deps import require_agent, require_operator
 from app.config import settings
 from app.database import get_db, unit_of_work
 from app.database.models import AuditLog, Incident, MetricSample, RecoveryOperation, TimelineEvent
@@ -327,7 +327,7 @@ def inject_failure(body: InjectFailureRequest, actor: str = Depends(require_oper
                 "note": "Controlled demo failure — executed by the local agent on the demo application only"}
 
 
-@router.post("/api/auth/verify", tags=["status"], dependencies=[Depends(limit_verify)])
+@router.post("/api/auth/verify", tags=["status"])
 def verify_operator(actor: str = Depends(require_operator)):
     return {"ok": True}
 

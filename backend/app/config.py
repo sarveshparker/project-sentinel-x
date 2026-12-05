@@ -63,6 +63,9 @@ class Settings:
     job_execution_timeout_s: float = float(os.getenv("JOB_EXECUTION_TIMEOUT_S", "45"))
     approval_ttl_s: float = 600.0
     sample_retention_minutes: int = 120
+    # SEC-007: largest accepted request body. A normal agent push is a few KB; the schema's worst case (200 log
+    # lines x 2000 chars, JSON-escaped) stays under 1 MiB, so real telemetry is never rejected.
+    max_body_bytes: int = int(os.getenv("MAX_BODY_BYTES", str(1024 * 1024)))
 
     @property
     def gemini_model(self) -> str:
