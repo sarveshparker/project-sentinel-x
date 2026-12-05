@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
 from app.ai.investigator import start_investigation
+from app.api.fixora import router as fixora_router
 from app.api.routes import VERSION, router
 from app.config import settings
 from app.database import init_db, unit_of_work
@@ -156,3 +157,4 @@ app.add_middleware(
     allow_headers=["content-type", "x-operator-key", "authorization"],
 )
 app.include_router(router)
+app.include_router(fixora_router)

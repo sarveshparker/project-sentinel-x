@@ -325,6 +325,16 @@ class Probes:
             return "down", [f"health endpoint unreachable ({type(exc).__name__})"], None
 
 
+    def components(self) -> list[dict]:
+        """Per-part health reported by the demo app (for impact analysis). Empty if unavailable; never invented."""
+        try:
+            r = self.http.get(DEMO_APP_URL + "/components", timeout=1.5)
+            r.raise_for_status()
+            return [c for c in r.json().get("components", []) if isinstance(c, dict)][:20]
+        except (httpx.HTTPError, ValueError):
+            return []
+
+
 def query_prometheus(http: httpx.Client) -> tuple[str, dict]:
     if not PROMETHEUS_URL:
         return "not_configured", {}
@@ -463,6 +473,7 @@ def main() -> None:
             "sources": {"resources": f"{ex.name} stats" if ex.name == "docker" else ex.mem_source,
                         "traffic": "synthetic probes", "prometheus": prom_status},
             "logs": pending_logs,
+            "components": probes.components() if health != "down" else [],
         }
         try:
             api.post("/api/agent/telemetry", json={"agent_id": AGENT_ID, "executor": ex.name,

@@ -14,6 +14,14 @@ class LogLine(BaseModel):
     line: str = Field(max_length=2000)
 
 
+class ComponentTelemetry(BaseModel):
+    """Health of one internal part of a monitored service, as measured by that service (impact analysis)."""
+    name: str = Field(max_length=60, pattern=r"^[a-z0-9][a-z0-9-]*$")
+    status: HealthState = "unknown"
+    detail: str = Field(default="", max_length=300)
+    metrics: dict[str, float | None] = Field(default_factory=dict, max_length=10)
+
+
 class ServiceTelemetry(BaseModel):
     service: str = Field(max_length=80)
     cpu_percent: float | None = None
@@ -34,6 +42,7 @@ class ServiceTelemetry(BaseModel):
     prometheus: dict[str, float | None] = Field(default_factory=dict)
     sources: dict[str, str] = Field(default_factory=dict)
     logs: list[LogLine] = Field(default_factory=list, max_length=200)
+    components: list[ComponentTelemetry] = Field(default_factory=list, max_length=20)
 
 
 class TelemetryPush(BaseModel):

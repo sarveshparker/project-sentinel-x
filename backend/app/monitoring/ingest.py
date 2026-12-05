@@ -41,7 +41,8 @@ def ingest(push: TelemetryPush) -> dict:
         live.record(svc.service, sample, [l.model_dump() for l in svc.logs])
         with unit_of_work() as db:
             th = get_thresholds(db)
-            db.add(MetricSample(service=svc.service, data=sample))
+            # Component health is live-only (impact graph); keep the stored history row small.
+            db.add(MetricSample(service=svc.service, data={k: v for k, v in sample.items() if k != "components"}))
             verification_step(db, svc.service, {**sample, "ts": time.time()})
 
             signals = [s.as_dict() for s in detector.evaluate(svc.service, sample, th)]

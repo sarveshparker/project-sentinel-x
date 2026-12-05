@@ -277,3 +277,76 @@ export interface AuditEntry {
   outcome: string;
   detail: string | null;
 }
+
+// ---------------------------------------------------------------- impact (FIXORA phase 3)
+export type ImpactStatus = "healthy" | "degraded" | "down" | "unknown";
+
+export interface ImpactNode {
+  id: string;
+  label: string;
+  kind: string;
+  criticality: "critical" | "high" | "medium" | "low";
+  customer_facing: boolean;
+  business: string;
+  parent: string | null;
+  status: ImpactStatus;
+  detail: string;
+  metrics: Record<string, number | null>;
+  impact_score: number;
+}
+
+export interface ImpactEdge {
+  source: string; // the consumer
+  target: string; // the provider it relies on
+  kind: "depends_on" | "monitors";
+  strength: "hard" | "soft" | "none";
+  evidence: string;
+}
+
+export interface ImpactRelation {
+  id: string;
+  depth: number;
+  strength: "hard" | "soft";
+  via: string;
+  label?: string;
+  status?: ImpactStatus;
+}
+
+export interface BlastRadius {
+  node: string;
+  affected: ImpactRelation[];
+  at_risk: ImpactRelation[];
+  customer_facing: boolean;
+  business_impact: string[];
+  unaffected_healthy: string[];
+  score: number;
+}
+
+export interface ImpactOrigin extends BlastRadius {
+  id: string;
+  status: ImpactStatus;
+  explained_by: string[];
+  rank: number;
+  recommendation: string;
+}
+
+export interface ImpactGraph {
+  generated_at: string;
+  nodes: ImpactNode[];
+  edges: ImpactEdge[];
+  analysis: {
+    origins: ImpactOrigin[];
+    symptoms: { id: string; status: ImpactStatus; explained_by: string[] }[];
+    unknown: string[];
+    summary: string;
+  };
+  weights: Record<string, number>;
+}
+
+export interface ImpactNodeDetail {
+  node: ImpactNode;
+  upstream: ImpactRelation[];
+  downstream: ImpactRelation[];
+  blast_radius: BlastRadius;
+  edges: ImpactEdge[];
+}

@@ -1,0 +1,112 @@
+"""Advanced intelligence API (the FIXORA upgrade). Read-only GETs are public like the rest of the dashboard;
+anything that changes state requires the operator key and goes through the existing approval workflow.
+Reference: docs/API.md, section "Advanced intelligence"."""
+from __future__ import annotations
+
+import time
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.api.routes import STALE_AFTER_S, _target_status
+from app.config import settings
+from app.database import get_db
+from app.impact.analysis import analyse, blast_radius, downstream, impact_score, upstream
+from app.impact.topology import CRITICALITY_WEIGHT, EDGES, NODE_BY_ID, NODES
+from app.incidents.service import get_thresholds, iso, now
+from app.monitoring.store import live
+
+router = APIRouter(prefix="/api", tags=["advanced intelligence"])
+
+
+# ================================================================ impact
+def observe_health(db: Session) -> tuple[dict[str, str], dict[str, str], dict[str, dict]]:
+    """Current state of every node from real signals only. Returns (status, detail, metrics) keyed by node id."""
+    status: dict[str, str] = {}
+    detail: dict[str, str] = {}
+    metrics: dict[str, dict] = {}
+
+    target = live.latest.get(settings.demo_service)
+    st, why = _target_status(target, get_thresholds(db))
+    status[settings.demo_service] = "degraded" if st == "warning" else st
+    detail[settings.demo_service] = why
+
+    fresh = bool(target) and time.time() - target["ts"] <= STALE_AFTER_S
+    reported = {c["name"]: c for c in (target or {}).get("components", [])} if fresh else {}
+    for n in NODES:
+        if n.parent and n.id != settings.demo_service:
+            c = reported.get(n.id)
+            status[n.id] = c["status"] if c else "unknown"
+            detail[n.id] = c["detail"] if c else (
+                "no telemetry (agent offline)" if not fresh else "not reported by the service (older demo app or agent)")
+            if c and c.get("metrics"):
+                metrics[n.id] = c["metrics"]
+
+    status["sentinel-control-plane"], detail["sentinel-control-plane"] = "healthy", "serving this request"
+    t0 = time.perf_counter()
+    try:
+        db.execute(text("SELECT 1"))
+        ms = (time.perf_counter() - t0) * 1000
+        status["sentinel-database"] = "healthy" if ms < 500 else "degraded"
+        detail["sentinel-database"] = f"{db.get_bind().dialect.name}: SELECT 1 answered in {ms:.1f} ms"
+        metrics["sentinel-database"] = {"query_ms": round(ms, 1)}
+    except Exception as exc:  # pragma: no cover - only when the DB is really down
+        status["sentinel-database"], detail["sentinel-database"] = "down", f"query failed ({type(exc).__name__})"
+
+    a = live.agent
+    if a.online:
+        status["sentinel-recovery-agent"] = "healthy"
+        detail["sentinel-recovery-agent"] = f"'{a.agent_id}' reporting (executor: {a.executor})"
+    elif a.last_seen:
+        status["sentinel-recovery-agent"] = "down"
+        detail["sentinel-recovery-agent"] = f"no telemetry for {time.time() - a.last_seen:.0f} s"
+    else:
+        status["sentinel-recovery-agent"], detail["sentinel-recovery-agent"] = "unknown", "never connected"
+
+    prom = {"up": ("healthy", "scraping targets"), "down": ("down", "unreachable from the agent"),
+            "not_configured": ("unknown", "not running (the agent uses direct probes)")}
+    status["prometheus"], detail["prometheus"] = prom.get(a.prometheus_status, ("unknown", a.prometheus_status)) \
+        if a.online else ("unknown", "no agent connected")
+    return status, detail, metrics
+
+
+def _node_out(n, status, detail, metrics) -> dict[str, Any]:
+    return {"id": n.id, "label": n.label, "kind": n.kind, "criticality": n.criticality,
+            "customer_facing": n.customer_facing, "business": n.business, "parent": n.parent,
+            "status": status.get(n.id, "unknown"), "detail": detail.get(n.id, ""), "metrics": metrics.get(n.id, {}),
+            "impact_score": impact_score(n.id)}
+
+
+@router.get("/impact")
+def impact_graph(db: Session = Depends(get_db)):
+    """The dependency graph with live health, plus origin/symptom analysis and recovery order."""
+    status, detail, metrics = observe_health(db)
+    return {
+        "generated_at": iso(now()),
+        "nodes": [_node_out(n, status, detail, metrics) for n in NODES],
+        "edges": [{"source": e.source, "target": e.target, "kind": e.kind, "strength": e.strength,
+                   "evidence": e.evidence} for e in EDGES],
+        "analysis": analyse(status),
+        "weights": CRITICALITY_WEIGHT,
+    }
+
+
+@router.get("/impact/{node_id}")
+def impact_node(node_id: str, db: Session = Depends(get_db)):
+    """Upstream and downstream of one component, and its blast radius if it failed (a what-if, even when healthy)."""
+    n = NODE_BY_ID.get(node_id)
+    if not n:
+        raise HTTPException(404, "unknown component")
+    status, detail, metrics = observe_health(db)
+
+    def rows(items):
+        return [{**r, "label": NODE_BY_ID[r["id"]].label, "status": status.get(r["id"], "unknown")} for r in items]
+
+    br = blast_radius(node_id, status)
+    br["affected"], br["at_risk"] = rows(br["affected"]), rows(br["at_risk"])
+    return {"node": _node_out(n, status, detail, metrics), "upstream": rows(upstream(node_id)),
+            "downstream": rows(downstream(node_id)), "blast_radius": br,
+            "edges": [{"source": e.source, "target": e.target, "kind": e.kind, "strength": e.strength,
+                       "evidence": e.evidence} for e in EDGES if node_id in (e.source, e.target)]}

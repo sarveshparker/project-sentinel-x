@@ -3,6 +3,8 @@ import type {
   Action,
   AuditEntry,
   HistoryPoint,
+  ImpactGraph,
+  ImpactNodeDetail,
   IncidentDetail,
   IncidentSummary,
   MetricsSnapshot,
@@ -90,6 +92,8 @@ export const api = {
   events: (limit = 30) => request<{ events: TimelineEvent[] }>(`/api/events?limit=${limit}`),
   operations: (limit = 50) => request<{ operations: Operation[] }>(`/api/recovery/operations?limit=${limit}`),
   settings: () => request<SettingsInfo>("/api/settings"),
+  impact: () => request<ImpactGraph>("/api/impact"),
+  impactNode: (id: string) => request<ImpactNodeDetail>(`/api/impact/${encodeURIComponent(id)}`),
 
   // operator-only (server verifies the key on every call)
   audit: (limit = 50) => request<{ entries: AuditEntry[] }>(`/api/audit?limit=${limit}`, { operator: true }),

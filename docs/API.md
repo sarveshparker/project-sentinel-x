@@ -39,6 +39,15 @@ Errors are JSON: `{"detail": "<message>"}`.
 | PUT | `/api/settings/thresholds` | operator | Partial update of thresholds (validated ranges) |
 | POST | `/api/auth/verify` | operator | `200` if the key is valid (used by the sign-in dialog) |
 
+## Advanced intelligence (FIXORA upgrade)
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/impact` | public | Dependency map: nodes with live health (`healthy`/`degraded`/`down`/`unknown`), edges with the code that creates each one, origin/symptom analysis, recovery order and the scoring weights |
+| GET | `/api/impact/{node_id}` | public | One component: upstream, downstream, blast radius if it failed (a what-if, even when healthy) and the evidence for its connections. `404` for an unknown id |
+
+Health comes only from real signals: agent telemetry (the demo app's `GET /components`, measured over the last 30 s), a `SELECT 1` against the Sentinel database, and agent/Prometheus status. Anything without fresh data (older than 15 s) is `unknown`, never assumed healthy.
+
 ## Agent protocol
 
 | Method | Path | Body / response |

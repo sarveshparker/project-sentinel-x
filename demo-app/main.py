@@ -79,7 +79,10 @@ class State:
         self.cache: list[bytearray] = []
         self.upstream_failure_rate = 0.0
         self.db_pool_stuck = False  # latency_spike: leaked DB connections, every order waits for one
-        self.recent: deque[tuple[float, float, int]] = deque(maxlen=400)  # (ts, seconds, status)
+        self.recent: deque[tuple[float, float, int, str]] = deque(maxlen=400)  # (ts, seconds, status, path)
+        # Impact analysis: real outcomes of each call to the payments provider and each wait for an order-DB connection
+        self.payments: deque[tuple[float, bool, str]] = deque(maxlen=300)  # (ts, ok, reason)
+        self.db_waits: deque[tuple[float, float]] = deque(maxlen=300)  # (ts, wait seconds)
         self.lag = 0.0
         self.total = 0
         self.errors = 0
@@ -167,7 +170,7 @@ async def record(request: Request, call_next):
             REQUESTS.labels(path, str(status)).inc()
             LATENCY.labels(path).observe(dt)
             with state.lock:
-                state.recent.append((time.time(), dt, status))
+                state.recent.append((time.time(), dt, status, path))
                 state.total += 1
                 if status >= 500:
                     state.errors += 1
@@ -192,17 +195,22 @@ def catalog():
 @app.get("/api/orders")
 def create_order():
     if not runtime_config.get("valid", True) and random.random() < 0.6:
+        state.payments.append((time.time(), False, "invalid provider URL in runtime config"))
         log.error("payments: cannot reach provider at %r (invalid URL from runtime config)",
                   runtime_config.get("payments_provider_url"))
         raise HTTPException(502, "payment provider unreachable")
     if state.upstream_failure_rate and random.random() < state.upstream_failure_rate:
+        state.payments.append((time.time(), False, "upstream timeout"))
         log.error("payments: upstream timeout after 2000 ms calling payments.internal/v1/charge")
         raise HTTPException(500, "upstream payment timeout")
+    state.payments.append((time.time(), True, ""))
+    wait = 0.0
     if state.db_pool_stuck:
         wait = random.uniform(0.6, 1.1)
         warn_every("pool", 4, "db: connection pool exhausted (10/10 in use, 0 idle); waited %.0f ms for a connection",
                    wait * 1000)
         time.sleep(wait)  # blocks this worker only: latency rises, CPU stays low
+    state.db_waits.append((time.time(), wait))
     ref = price_order(random.randint(0, 10**9))
     return {"order_id": ref, "status": "confirmed"}
 
@@ -257,6 +265,63 @@ def stats():
         "rss_mb": round(rss_mb(), 1),
         "uptime_s": round(now - STARTED_AT, 1),
     }
+
+
+def _status(value: float, degraded_at: float, down_at: float) -> str:
+    return "down" if value >= down_at else "degraded" if value >= degraded_at else "healthy"
+
+
+def _worst(*states: str) -> str:
+    order = ("down", "degraded", "healthy", "unknown")
+    return min(states, key=order.index)
+
+
+@app.get("/components")
+def components():
+    """Health of this service's internal parts, measured from the last 30 s of real traffic and internal state.
+    Used by Sentinel's impact analysis. A part with no recent traffic is reported as "unknown", never guessed."""
+    now = time.time()
+    with state.lock:
+        reqs = [r for r in state.recent if now - r[0] < 30]
+        pays = [p for p in state.payments if now - p[0] < 30]
+        waits = [w[1] for w in state.db_waits if now - w[0] < 30]
+    out = []
+    for name, path, label in (("catalog", "/api/catalog", "GET /api/catalog"), ("checkout", "/api/orders", "/api/orders")):
+        rs = [r for r in reqs if r[3] == path]
+        if not rs:
+            out.append({"name": name, "status": "unknown", "detail": f"no {label} requests in the last 30 s"})
+            continue
+        lat = sorted(r[1] for r in rs)
+        p95 = lat[int(0.95 * (len(lat) - 1))] * 1000
+        err = sum(1 for r in rs if r[2] >= 500) / len(rs)
+        st = _worst(_status(err, 0.05, 0.5), _status(p95, SLO_P95_MS, SLO_P95_MS * 4))
+        out.append({"name": name, "status": st, "detail": f"{len(rs)} requests, p95 {p95:.0f} ms, {err:.0%} errors",
+                    "metrics": {"requests": len(rs), "p95_ms": round(p95, 1), "error_rate": round(err, 4)}})
+    if pays:
+        fail = [p for p in pays if not p[1]]
+        ratio = len(fail) / len(pays)
+        reason = fail[-1][2] if fail else ""
+        out.append({"name": "payments-provider", "status": _status(ratio, 0.05, 0.5),
+                    "detail": f"{len(pays)} payment calls, {ratio:.0%} failed" + (f" (latest: {reason})" if reason else ""),
+                    "metrics": {"calls": len(pays), "failure_rate": round(ratio, 4)}})
+    else:
+        out.append({"name": "payments-provider", "status": "unknown", "detail": "no payment calls in the last 30 s"})
+    if waits:
+        w = sorted(waits)
+        p95w = w[int(0.95 * (len(w) - 1))] * 1000
+        out.append({"name": "orders-db", "status": _status(p95w, 250, 2000),
+                    "detail": f"p95 wait for a connection {p95w:.0f} ms over {len(w)} orders",
+                    "metrics": {"p95_wait_ms": round(p95w, 1), "orders": len(w)}})
+    else:
+        out.append({"name": "orders-db", "status": "unknown", "detail": "no orders in the last 30 s"})
+    pct = cache_mb() / MEMORY_BUDGET_MB * 100
+    out.append({"name": "session-cache", "status": _status(pct, 70, 95),
+                "detail": f"{cache_mb():.0f} MB, {pct:.0f}% of the {MEMORY_BUDGET_MB:.0f} MB budget",
+                "metrics": {"cache_mb": round(cache_mb(), 1), "budget_percent": round(pct, 1)}})
+    lag = state.lag * 1000
+    out.append({"name": "worker-pool", "status": _status(lag, 100, 500),
+                "detail": f"scheduler lag {lag:.0f} ms", "metrics": {"scheduler_lag_ms": round(lag, 1)}})
+    return {"service": SERVICE_NAME, "components": out}
 
 
 @app.get("/metrics")

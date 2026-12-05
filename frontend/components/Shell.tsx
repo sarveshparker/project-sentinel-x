@@ -9,6 +9,7 @@ import {
   FlaskConical,
   History,
   LayoutDashboard,
+  Network,
   type LucideIcon,
   Settings,
   ShieldAlert,
@@ -20,7 +21,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { useSharedPoll } from "@/hooks/usePoll";
 import { api } from "@/lib/api";
-import { isOn, NAV } from "@/lib/nav";
+import { isOn, NAV, NAV_GROUPS } from "@/lib/nav";
 import type { IncidentSummary } from "@/lib/types";
 import { OperatorControl } from "./OperatorControl";
 import { cx } from "./ui";
@@ -33,6 +34,7 @@ const ICON: Record<(typeof NAV)[number]["href"], LucideIcon> = {
   "/recovery": Wrench,
   "/lab": FlaskConical,
   "/history": History,
+  "/impact": Network,
   "/settings": Settings,
 };
 
@@ -55,9 +57,11 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Navigation rail (laptop and up) */}
       <aside className="hidden border-r border-line bg-panel/80 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
         <Brand className="px-5 pb-5 pt-6" />
-        <Suspense fallback={<RailNav path={null} activeCount={activeList.length} />}>
-          <ActiveRailNav activeCount={activeList.length} />
-        </Suspense>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Suspense fallback={<RailNav path={null} activeCount={activeList.length} />}>
+            <ActiveRailNav activeCount={activeList.length} />
+          </Suspense>
+        </div>
         <div className="mt-auto space-y-3 border-t border-line px-5 py-5">
           <Conn {...backend} />
           <Conn {...agent} />
@@ -180,9 +184,13 @@ function Count({ n }: { n: number }) {
 
 function RailNav({ path, activeCount }: { path: string | null; activeCount: number }) {
   return (
-    <nav aria-label="Main" className="px-3">
-      <ul className="space-y-0.5">
-        {NAV.map(({ href, label }, i) => {
+    <nav aria-label="Main" className="space-y-4 px-3 pb-4">
+      {NAV_GROUPS.map((g) => (
+        <div key={g.id}>
+          <p className="mono-label px-3 pb-1.5 text-muted">{g.label}</p>
+          <ul className="space-y-0.5">
+        {NAV.map(({ href, label, group }, i) => {
+          if (group !== g.id) return null;
           const on = isOn(href, path);
           const Icon = ICON[href];
           return (
@@ -204,7 +212,9 @@ function RailNav({ path, activeCount }: { path: string | null; activeCount: numb
             </li>
           );
         })}
-      </ul>
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }

@@ -8,6 +8,7 @@ import { useOperator } from "@/hooks/useOperator";
 import { useSharedPoll } from "@/hooks/usePoll";
 import { API_URL, api } from "@/lib/api";
 import { duration } from "@/lib/format";
+import { sectionOf } from "@/lib/nav";
 import type { Thresholds } from "@/lib/types";
 
 const FIELDS: { key: keyof Thresholds; label: string; hint: string; step: number }[] = [
@@ -56,7 +57,7 @@ export default function SettingsPage() {
   const s = settings.data;
   return (
     <>
-      <PageHeader n={8} title="Settings" subtitle="Monitoring configuration, anomaly thresholds, and the state of every integration" />
+      <PageHeader n={sectionOf("/settings")} title="Settings" subtitle="Monitoring configuration, anomaly thresholds, and the state of every integration" />
       <div className="grid gap-x-10 gap-y-12 xl:grid-cols-[1fr_420px]">
         <Card title="Anomaly thresholds" icon={Gauge}>
           <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
