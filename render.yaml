@@ -1,5 +1,11 @@
 # Render Blueprint — deploys the Sentinel control plane (FastAPI) as a public web service.
 # The cloud backend has NO Docker access. The local recovery agent connects to it outbound.
+#
+# Zero-input deploy: Render generates the two secrets itself (generateValue), so nobody has to
+# type or paste a key. Copy them afterwards from the service's Environment tab:
+#   OPERATOR_API_KEY → used to sign in on the dashboard
+#   AGENT_TOKEN      → put in the laptop's .env so the agent can connect
+# Add GEMINI_API_KEY later in the Environment tab to switch on Gemini (rule-based until then).
 services:
   - type: web
     name: sentinel-x-backend
@@ -17,16 +23,9 @@ services:
         value: production
       - key: GEMINI_MODELS
         value: gemini-flash-latest,gemini-2.5-flash,gemini-2.5-flash-lite
-      # Set these three in the Render dashboard (never commit them):
-      - key: OPERATOR_API_KEY
-        sync: false
-      - key: AGENT_TOKEN
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      # Your Vercel URL, e.g. https://sentinel-x.vercel.app (comma-separate several)
       - key: CORS_ORIGINS
-        sync: false
-      # Optional: allow your project's Vercel preview URLs, e.g. https://sentinel-x-[a-z0-9-]+\.vercel\.app
-      - key: CORS_ORIGIN_REGEX
-        sync: false
+        value: https://sentinel-x-command-center.vercel.app,http://localhost:3000,http://localhost:3001
+      - key: OPERATOR_API_KEY
+        generateValue: true
+      - key: AGENT_TOKEN
+        generateValue: true
