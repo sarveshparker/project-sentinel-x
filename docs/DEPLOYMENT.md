@@ -20,14 +20,14 @@ Check on GitHub that **no `.env` file** is in the repo.
    - `AGENT_TOKEN`: another new random value
    - `GEMINI_API_KEY`: from https://aistudio.google.com/apikey (optional)
    - `CORS_ORIGINS`: leave as `http://localhost:3000` for now (you update it after step 2)
-3. Wait for **Live**. Note the URL, e.g. `https://sentinel-x-backend.onrender.com`.
-4. Test it: `curl https://sentinel-x-backend.onrender.com/health` → `{"status":"ok",…}`
+3. Wait for **Live**. Note the URL, e.g. `https://sentinel-x-backend-mw7y.onrender.com`.
+4. Test it: `curl https://sentinel-x-backend-mw7y.onrender.com/health` → `{"status":"ok",…}`
 
 ## 2. Frontend → Vercel
 
 1. https://vercel.com → **Add New → Project** → import the repo.
 2. **Root Directory: `frontend`** (important). The framework is detected as Next.js.
-3. Environment variable: `NEXT_PUBLIC_API_URL = https://sentinel-x-backend.onrender.com` (no trailing slash).
+3. Environment variable: `NEXT_PUBLIC_API_URL = https://sentinel-x-backend-mw7y.onrender.com` (no trailing slash).
 4. Deploy. Note the URL, e.g. `https://sentinel-x.vercel.app`.
 5. Back in Render, set `CORS_ORIGINS = https://sentinel-x.vercel.app` → **Save** (it redeploys).
 
@@ -36,7 +36,7 @@ Check on GitHub that **no `.env` file** is in the repo.
 In the repo-root `.env` on the laptop:
 
 ```
-SENTINEL_API_URL=https://sentinel-x-backend.onrender.com
+SENTINEL_API_URL=https://sentinel-x-backend-mw7y.onrender.com
 AGENT_TOKEN=<the same value you set on Render>
 CHAOS_TOKEN=<any random value>
 ```

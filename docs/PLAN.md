@@ -129,5 +129,5 @@ cd ../frontend && npm install
 - [x] docs: README, ARCHITECTURE, API, TESTING, TEAM, DEPLOYMENT, PRESENTATION
 - [ ] Install Docker Desktop → run `docker compose up --build` → verify Docker executor + Prometheus scraping
 - [ ] Add `GEMINI_API_KEY` → verify a Gemini-authored diagnosis
-- [ ] Push to GitHub → deploy Render + Vercel → run the verification checklist in DEPLOYMENT.md
+- [x] Push to GitHub → deploy Render + Vercel → public cpu_hog loop verified (Dec 5, 2026)
 - [ ] Rehearse the 5-minute demo 3x; record a backup video
