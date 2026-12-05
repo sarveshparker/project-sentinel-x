@@ -28,8 +28,14 @@ def diagnose(bundle: EvidenceBundle) -> Diagnosis:
     peak = f.get("peak", {})
     metrics = set(f.get("signal_metrics", []))
     logs = f.get("log_text", "")
-    failed = [a for a in f.get("attempts", []) if a["verification"] != "passed"]
+    # Only actions that actually ran count as failed; a job that was never dispatched proves nothing.
+    failed = [a for a in f.get("attempts", []) if a.get("executed", True) and a["verification"] != "passed"]
     failed_actions = {a["action"] for a in failed}
+
+    def has(*words: str) -> bool:  # is a specific cause corroborated by the collected logs?
+        return any(w in logs for w in words)
+
+    no_logs = "No application log line corroborates a specific cause; the diagnosis rests on metrics alone."
     verify = [
         "Health endpoint returns 200 'ok' for 5 consecutive samples",
         "CPU, memory, p95 latency and error rate below their thresholds",
@@ -50,22 +56,30 @@ def diagnose(bundle: EvidenceBundle) -> Diagnosis:
     config_hint = "config" in logs and "invalid" in logs
 
     if down:
+        exited = f.get("container_status") not in (None, "running")
         return make(
-            f"{svc} is not serving traffic: health probes fail and the process/container is not running.",
-            "The service process terminated (crash) and is no longer accepting requests.",
+            f"{svc} is not serving traffic: health probes fail"
+            + (" and the process/container is not running." if exited else " although the process reports running."),
+            "The service process terminated (crash) and is no longer accepting requests." if exited else
+            "The service stopped answering health checks while its process is still running (hung or unreachable).",
             "service_crash",
             _refs(bundle, "health") + _refs(bundle, "log", contains=("critical", "exiting", "exception")),
-            "critical", 0.85, "restart_container",
-            "A crashed process with no running replacement is restored by restarting the container.",
+            "critical", 0.85 if exited else 0.6, "restart_container",
+            "A crashed or hung process is restored by restarting the container.",
             "medium", ["manual_investigation"],
-            "Crash cause inside the code path is not determined; investigate the logged exception after recovery.",
+            "Crash cause inside the code path is not determined; investigate the logged exception after recovery."
+            if exited else "The process is running but unresponsive; the reason it stopped answering is not determined.",
         )
 
     if config_hint and ("restart_container" in failed_actions or "error_rate" in metrics or "health" in metrics):
+        payments = has("payments_provider_url", "payments provider")
         return make(
-            f"{svc} fails a large share of payment requests after a runtime configuration change.",
-            "An invalid runtime configuration value (payments provider URL) makes outbound payment calls fail. "
-            "The configuration is persisted, so a restart alone does not clear it.",
+            f"{svc} fails a large share of requests after a runtime configuration change.",
+            "An invalid runtime configuration value"
+            + (" (the payments provider URL)" if payments else "")
+            + ", reported in the application logs, makes requests fail."
+            + (" A restart did not clear it, so the configuration is persisted." if "restart_container" in failed_actions
+               else ""),
             "configuration_fault",
             _refs(bundle, "log", contains=("config", "payments")) + _refs(bundle, "metric", metric="error_rate")
             + _refs(bundle, "attempt"),
@@ -86,43 +100,72 @@ def diagnose(bundle: EvidenceBundle) -> Diagnosis:
             "Evidence is insufficient to identify the persisted fault automatically.",
         )
 
-    if "memory_percent" in metrics or peak.get("memory_percent", 0) > 70:
+    # The app's own readiness check reporting memory pressure is observed evidence too (cited as the health item).
+    app_reports_memory = "memory" in f.get("health_text", "")
+    if "memory_percent" in metrics or peak.get("memory_percent", 0) > 70 or app_reports_memory:
+        cache = has("cache")
+        measured = "memory_percent" in metrics or peak.get("memory_percent", 0) > 70
         return make(
             f"{svc} memory usage is growing towards its limit.",
-            "Unbounded in-process cache growth (memory leak) is exhausting the memory budget.",
+            "Unbounded in-process cache growth (memory leak) is exhausting the memory budget." if cache else
+            "Process memory is growing towards its budget (a leak or unbounded allocation); the allocating component "
+            "is not identified by the collected evidence.",
             "memory_exhaustion",
-            _refs(bundle, "metric", metric="memory_percent") + _refs(bundle, "log", contains=("cache", "memory")),
-            "high", 0.75, "restart_container",
-            "Restarting releases the leaked memory immediately; a code fix (cache eviction) is still required.",
+            _refs(bundle, "metric", metric="memory_percent") + _refs(bundle, "health", contains=("memory",))
+            + _refs(bundle, "log", contains=("cache", "memory")),
+            "high", (0.75 if cache else 0.6) if measured else 0.55, "restart_container",
+            "Restarting releases the leaked memory immediately; the leaking code path still needs a fix.",
             "medium", ["monitor_only"],
-            "Restart is a mitigation, not a fix: memory will grow again if the leaking feature stays enabled.",
+            "Restart is a mitigation, not a fix: memory will grow again if the leak is not removed."
+            + ("" if cache else " " + no_logs)
+            + ("" if measured else " Measured process memory has not crossed its threshold; this rests on the "
+               "application's own health report."),
         )
 
     if "cpu_percent" in metrics or peak.get("cpu_percent", 0) > 80:
         lat = "latency_p95_ms" in metrics
+        workload = has("batch", "worker", "recompute", "job")
+        starved = has("watchdog", "scheduler lag", "starved", "slow request")
+        cause = ("A runaway background workload is consuming the CPU" if workload
+                 else "CPU is saturated by work inside the service (the consuming workload is not identified)")
+        cause += ", starving request handling and degrading latency." if (lat or starved) else "."
         return make(
             f"{svc} CPU is saturated{' and API latency has degraded' if lat else ''}.",
-            "Excessive resource consumption by a runaway background workload is starving request-handling threads, "
-            "causing application performance degradation.",
+            cause,
             "cpu_saturation",
             _refs(bundle, "metric", metric="cpu_percent") + _refs(bundle, "metric", metric="latency_p95_ms")
             + _refs(bundle, "log", contains=("batch", "watchdog", "slow request", "lag")),
-            "high" if lat else "medium", 0.75, "restart_container",
+            "high" if lat else "medium", 0.75 if workload else 0.65, "restart_container",
             "Restarting the container terminates the runaway workload and restores normal CPU headroom.",
             "medium", ["monitor_only"],
+            "" if workload else no_logs,
         )
 
     if "error_rate" in metrics:
+        upstream = has("upstream", "timeout", "timed out", "connection refused")
+        if upstream:
+            return make(
+                f"{svc} is returning elevated HTTP 5xx errors.",
+                "Calls to an upstream dependency are failing or timing out (see the cited log lines), and the service "
+                "propagates them as 5xx errors.",
+                "dependency_failure",
+                _refs(bundle, "metric", metric="error_rate") + _refs(bundle, "log", contains=("upstream", "timeout")),
+                "high", 0.6, "restart_container",
+                "Restarting resets the service's connection pools and in-flight state; if the upstream itself is "
+                "down, errors will return.",
+                "medium", ["monitor_only", "manual_investigation"],
+                "Cannot see the upstream dependency directly; root cause may lie outside this service.",
+            )
         return make(
             f"{svc} is returning elevated HTTP 5xx errors.",
-            "Calls to an upstream dependency (payments) are timing out, and the service propagates them as 5xx errors.",
-            "dependency_failure",
-            _refs(bundle, "metric", metric="error_rate") + _refs(bundle, "log", contains=("upstream", "timeout")),
-            "high", 0.6, "restart_container",
-            "Restarting resets the service's connection pools and in-flight state; if the upstream itself is down, "
-            "errors will return.",
-            "medium", ["monitor_only", "manual_investigation"],
-            "Cannot see the upstream dependency directly; root cause may lie outside this service.",
+            "Undetermined: the error rate is elevated but no log line or other signal identifies the failing component.",
+            "unknown",
+            _refs(bundle, "metric", metric="error_rate") + _refs(bundle, "log"),
+            "high", 0.4, "manual_investigation",
+            "The cause is not identified, so no automated action is recommended; a restart is available if an "
+            "engineer judges it safe.",
+            "low", ["restart_container", "monitor_only"],
+            no_logs,
         )
 
     return make(

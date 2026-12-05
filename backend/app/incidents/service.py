@@ -99,8 +99,10 @@ def open_or_correlate(db: Session, service: str, signals: list[dict]) -> tuple[I
                  signals=signals)
         return inc, True
 
-    known = {(s["metric"]) for s in inc.signals}
-    new = [s for s in signals if s["metric"] not in known]
+    # Health is keyed by its value too, so a degraded → down escalation is correlated (and raises severity).
+    key = lambda s: (s["metric"], s["value"]) if s["metric"] == "health" else s["metric"]  # noqa: E731
+    known = {key(s) for s in inc.signals}
+    new = [s for s in signals if key(s) not in known]
     if new:
         inc.signals = inc.signals + new
         sev = severity_for(inc.signals)

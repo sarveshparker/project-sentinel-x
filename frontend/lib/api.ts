@@ -14,7 +14,7 @@ import type {
   Thresholds,
   TimelineEvent,
 } from "./types";
-import { getOperator } from "./operator";
+import { getOperator, setOperator } from "./operator";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
@@ -42,11 +42,30 @@ async function request<T>(path: string, init: RequestInit & { operator?: boolean
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const detail = typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail ?? body);
-    throw new ApiError(res.status, detail || res.statusText);
+    if (init.operator && res.status === 401) {
+      // The server no longer accepts the stored key (rotated or revoked): drop the stale session.
+      setOperator(null);
+      throw new ApiError(401, "Your operator key was rejected by the server. Sign in again.");
+    }
+    throw new ApiError(res.status, errorDetail(body?.detail) || res.statusText || `HTTP ${res.status}`);
   }
   return body as T;
 }
+
+/** FastAPI returns a string, or a list of validation errors: turn either into one readable sentence. */
+function errorDetail(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail))
+    return detail
+      .map((d: { loc?: (string | number)[]; msg?: string }) => {
+        const field = (d.loc ?? []).filter((x) => x !== "body").join(".");
+        return field ? `${field}: ${d.msg}` : String(d.msg ?? "invalid input");
+      })
+      .join("; ");
+  return detail == null ? "" : JSON.stringify(detail);
+}
+
+export type VerifyResult = "ok" | "rejected" | "disabled" | "unreachable" | "error";
 
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, operator: true });
@@ -72,8 +91,11 @@ export const api = {
   settings: () => request<SettingsInfo>("/api/settings"),
 
   // operator-only (server verifies the key on every call)
-  verifyOperator: (key: string) =>
-    fetch(`${API_URL}/api/auth/verify`, { method: "POST", headers: { "x-operator-key": key } }).then((r) => r.ok),
+  verifyOperator: (key: string): Promise<VerifyResult> =>
+    fetch(`${API_URL}/api/auth/verify`, { method: "POST", headers: { "x-operator-key": key } }).then(
+      (r) => (r.ok ? "ok" : r.status === 401 ? "rejected" : r.status === 503 ? "disabled" : "error"),
+      () => "unreachable",
+    ),
   injectFailure: (scenario: Scenario) =>
     post<{ operation_id: number; agent_online: boolean }>("/api/demo/inject-failure", { scenario }),
   investigate: (id: number) => post<{ status: string }>(`/api/incidents/${id}/investigate`),

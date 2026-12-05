@@ -12,6 +12,7 @@ from app.ai.guardrails import evaluate
 from app.database import unit_of_work
 from app.database.models import Diagnosis, Evidence, Incident
 from app.incidents.service import get_thresholds, timeline
+from app.recovery.service import supersede_approvals
 
 log = logging.getLogger("sentinel.ai")
 
@@ -85,6 +86,12 @@ def investigate(incident_id: int, trigger: str) -> None:
         ai_status.update(last_engine="rule-based", last_error=fallback_reason)
         ai_status["fallbacks"] += 1
         log.warning("Gemini unavailable, using rule-based diagnosis: %s", fallback_reason)
+    except Exception as exc:  # never let an AI-client bug leave the incident without a diagnosis
+        fallback_reason = f"unexpected AI client error ({type(exc).__name__})"
+        latency = (time.perf_counter() - t0) * 1000
+        ai_status.update(last_engine="rule-based", last_error=fallback_reason)
+        ai_status["fallbacks"] += 1
+        log.exception("AI client failed unexpectedly; using rule-based diagnosis")
 
     checked, evaluation = evaluate(diagnosis, bundle, rule, engine)
 
@@ -94,6 +101,9 @@ def investigate(incident_id: int, trigger: str) -> None:
         d = Diagnosis(incident_id=incident_id, run=run, engine=engine, fallback_reason=fallback_reason,
                       latency_ms=latency, payload=checked.model_dump(), evaluation=evaluation)
         db.add(d)
+        if supersede_approvals(db, inc, f"superseded by investigation #{run}"):
+            timeline(db, incident_id, "approval_superseded", "system",
+                     f"Earlier approval invalidated: investigation #{run} produced a new diagnosis; approve again")
         inc.root_cause = checked.probable_root_cause
         inc.root_cause_category = checked.root_cause_category
         if inc.status == "investigating":

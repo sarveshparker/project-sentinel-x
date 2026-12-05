@@ -20,9 +20,9 @@ Errors are JSON: `{"detail": "<message>"}`.
 | GET | `/api/incidents/{id}` | public | Full incident: `diagnosis`, `diagnoses[]`, `evidence[]`, `approvals[]`, `operations[]`, `verifications[]` |
 | GET | `/api/incidents/{id}/timeline` | public | Ordered timeline events `{ts, kind, actor, message, data}` |
 | POST | `/api/demo/inject-failure` | operator | Body `{"scenario": "cpu_hog"\|"memory_leak"\|"error_storm"\|"crash"\|"bad_config"}` → `202 {operation_id}`. Queued for the local agent |
-| POST | `/api/incidents/{id}/investigate` | operator | Re-runs the AI investigation → `202`. `409` if one is already running or recovery is in progress |
+| POST | `/api/incidents/{id}/investigate` | operator | Re-runs the AI investigation → `202`. `409` if one is already running, recovery is in progress, or the incident is already `recovered`/`auto_resolved`. A new diagnosis invalidates earlier unused approvals |
 | POST | `/api/incidents/{id}/approve` | operator | Body `{"action": "restart_container", "operator": "Name", "comment": "…"}` → `{approval_id, expires_at}`. `400` if not allowlisted or not proposed. `409` if the incident is not awaiting approval |
-| POST | `/api/incidents/{id}/recover` | operator | Body `{"approval_id": 1}` (optional) → `202 {operation}`. `403` without a valid unused approval. `409` if already in progress |
+| POST | `/api/incidents/{id}/recover` | operator | Body `{"approval_id": 1}` (optional) → `202 {operation}`. `403` without a valid unused approval, or if the approval was given for an older diagnosis. `409` if already in progress |
 
 ## Additional endpoints
 
@@ -33,7 +33,7 @@ Errors are JSON: `{"detail": "<message>"}`.
 | GET | `/api/events?limit=30` | public | Recent events across all incidents |
 | GET | `/api/logs?limit=100` | public | Recent demo-app log lines |
 | GET | `/api/recovery/operations` | public | Operation history |
-| GET | `/api/audit` | public | Security audit log |
+| GET | `/api/audit` | public | Security audit log (client IPs masked, e.g. `ip:203.0.113.x`) |
 | GET | `/api/status` | public | Backend, AI (model chain, last error, counts), agent and security configuration |
 | GET | `/api/settings` | public | Thresholds, monitoring config, allowlist, timeouts (no secrets) |
 | PUT | `/api/settings/thresholds` | operator | Partial update of thresholds (validated ranges) |

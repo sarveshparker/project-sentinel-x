@@ -135,7 +135,8 @@ class AnomalyDetector:
 
 def severity_for(signals: list[dict[str, Any]]) -> str:
     kinds = {s["metric"]: s for s in signals}
-    h = kinds.get("health")
+    # prefer the worst health signal if an incident has seen several (degraded, then down)
+    h = next((s for s in signals if s["metric"] == "health" and s["value"] == "down"), kinds.get("health"))
     err = kinds.get("error_rate")
     if (h and h["value"] == "down") or (err and isinstance(err["value"], float) and err["value"] >= 0.25):
         return "critical"

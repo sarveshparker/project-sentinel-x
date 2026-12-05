@@ -1,7 +1,7 @@
 "use client";
 
 import { KeyRound, LogOut, ShieldCheck, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useOperator } from "@/hooks/useOperator";
 import { api } from "@/lib/api";
 import { setOperator } from "@/lib/operator";
@@ -40,20 +40,32 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const who = name.trim();
+    if (who.length < 2) return setErr("Enter your name (at least 2 characters). It is recorded in the audit log.");
     setBusy(true);
     setErr(null);
-    try {
-      if (await api.verifyOperator(key)) {
-        setOperator({ name: name.trim(), key });
-        onClose();
-      } else setErr("The backend rejected this operator key.");
-    } catch {
-      setErr("Cannot reach the backend to verify the key.");
-    } finally {
-      setBusy(false);
-    }
+    const result = await api.verifyOperator(key);
+    setBusy(false);
+    if (result === "ok") {
+      setOperator({ name: who, key });
+      onClose();
+    } else
+      setErr(
+        {
+          rejected: "The backend rejected this operator key.",
+          disabled: "Operator actions are disabled on the server: OPERATOR_API_KEY is not configured.",
+          unreachable: "Cannot reach the backend to verify the key.",
+          error: "The backend could not verify the key right now. Try again.",
+        }[result],
+      );
   }
 
   return (
@@ -73,7 +85,9 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
         <label className="mb-1 block text-xs font-medium text-ink-2" htmlFor="op-name">Your name (recorded in the audit log)</label>
         <input
           id="op-name"
+          autoFocus
           required
+          maxLength={80}
           minLength={2}
           value={name}
           onChange={(e) => setName(e.target.value)}

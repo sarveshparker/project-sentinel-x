@@ -150,6 +150,32 @@ class DockerExecutor:
         return f"container {DEMO_CONTAINER} restarted (status={c.status}, previous start {before[:19]})"
 
 
+def _macos_footprint_mb(pid: int) -> float | None:
+    """Physical footprint (what Activity Monitor shows) via proc_pid_rusage. RSS alone under-reports on macOS:
+    compressed and swapped pages are not resident, so a real leak can look like 50 MB while it holds 500 MB.
+    Native call through ctypes: no shell, no extra dependency. Returns None anywhere else."""
+    if sys.platform != "darwin":
+        return None
+    import ctypes
+    import ctypes.util
+
+    class RUsageInfoV2(ctypes.Structure):
+        _fields_ = [("ri_uuid", ctypes.c_uint8 * 16)] + [(n, ctypes.c_uint64) for n in (
+            "ri_user_time", "ri_system_time", "ri_pkg_idle_wkups", "ri_interrupt_wkups", "ri_pageins",
+            "ri_wired_size", "ri_resident_size", "ri_phys_footprint", "ri_proc_start_abstime", "ri_proc_exit_abstime",
+            "ri_child_user_time", "ri_child_system_time", "ri_child_pkg_idle_wkups", "ri_child_interrupt_wkups",
+            "ri_child_pageins", "ri_child_elapsed_abstime", "ri_diskio_bytesread", "ri_diskio_byteswritten")]
+
+    try:
+        lib = ctypes.CDLL(ctypes.util.find_library("proc") or "/usr/lib/libproc.dylib")
+        info = RUsageInfoV2()
+        if lib.proc_pid_rusage(int(pid), 2, ctypes.byref(info)) != 0:  # 2 = RUSAGE_INFO_V2
+            return None
+        return info.ri_phys_footprint / 1048576
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
 class ProcessExecutor:
     """Fallback when Docker is unavailable: supervises the demo app as a local child process.
     Restart is real (new PID, in-memory faults cleared); labelled executor=process everywhere."""
@@ -164,6 +190,7 @@ class ProcessExecutor:
         self.restarts = 0
         self.lock = threading.Lock()
         self.started_at = 0.0
+        self.mem_source = "psutil (rss)"
         self._start()
 
     def _start(self) -> None:
@@ -197,7 +224,9 @@ class ProcessExecutor:
         if not self.running():
             return {"container_status": f"exited ({self.proc.returncode})", "restart_count": self.restarts}
         try:
-            mem = self.ps.memory_info().rss / 1048576
+            footprint = _macos_footprint_mb(self.proc.pid)
+            self.mem_source = "psutil + phys_footprint" if footprint is not None else "psutil (rss)"
+            mem = footprint if footprint is not None else self.ps.memory_info().rss / 1048576
             return {"container_status": "running", "restart_count": self.restarts, "pid": self.proc.pid,
                     "cpu_percent": round(min(self.ps.cpu_percent(None), 100.0), 1),
                     "memory_mb": round(mem, 1), "memory_percent": round(mem / MEMORY_BUDGET_MB * 100, 1),
@@ -431,7 +460,7 @@ def main() -> None:
         sample = {
             "service": SERVICE, **res, **traffic, "health": health, "health_detail": detail,
             "health_latency_ms": round(hms, 1) if hms else None, "prometheus": prom,
-            "sources": {"resources": f"{ex.name} stats" if ex.name == "docker" else "psutil",
+            "sources": {"resources": f"{ex.name} stats" if ex.name == "docker" else ex.mem_source,
                         "traffic": "synthetic probes", "prometheus": prom_status},
             "logs": pending_logs,
         }

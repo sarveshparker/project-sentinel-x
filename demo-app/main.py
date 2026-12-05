@@ -286,7 +286,9 @@ def _runaway_batch(stop: threading.Event, worker: int) -> None:
 
 def _leak_cache() -> None:
     while cache_mb() < MEMORY_BUDGET_MB * 0.85:
-        state.cache.append(bytearray(os.urandom(1024)) * (8 * 1024))  # 8 MiB, real pages
+        # 8 MiB of random bytes: a repeated pattern would be shrunk by macOS memory compression, and the leak
+        # would then be invisible to RSS-based monitoring (process executor) while the app reports it as full.
+        state.cache.append(bytearray(os.urandom(8 * 1024 * 1024)))
         CACHE_BYTES.set(cache_mb() * 1024 * 1024)
         if len(state.cache) % 4 == 0:
             log.info("cache: session cache grew to %.0f MB (no eviction policy configured)", cache_mb())

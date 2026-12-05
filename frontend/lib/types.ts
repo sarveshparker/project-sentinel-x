@@ -111,6 +111,8 @@ export interface Evaluation {
   original_confidence: number;
   adjusted_confidence: number;
   flags: string[];
+  /** evidence ids whose text looks like instructions to the AI (possible prompt injection) */
+  injection_suspects?: string[];
   verdict: "trusted" | "needs_review";
 }
 

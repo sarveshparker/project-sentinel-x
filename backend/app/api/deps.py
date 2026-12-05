@@ -12,8 +12,10 @@ from app.incidents.service import audit
 
 
 def _client(request: Request) -> str:
+    # The right-most X-Forwarded-For entry is the one appended by our own proxy (Render); entries to its left
+    # are supplied by the client and can be forged.
     fwd = request.headers.get("x-forwarded-for")
-    return (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "unknown"))[:60]
+    return (fwd.split(",")[-1].strip() if fwd else (request.client.host if request.client else "unknown"))[:60]
 
 
 def require_operator(request: Request, x_operator_key: str | None = Header(default=None)) -> str:

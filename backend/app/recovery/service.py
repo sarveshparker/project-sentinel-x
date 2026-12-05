@@ -46,6 +46,18 @@ def _inflight(db: Session, incident_id: int) -> RecoveryOperation | None:
 
 
 # ---------------------------------------------------------------- approval
+def supersede_approvals(db: Session, inc: Incident, reason: str) -> int:
+    """Invalidate unused approvals (e.g. when a newer diagnosis replaces the one they were given for)."""
+    n = 0
+    for old in db.scalars(select(Approval).where(Approval.incident_id == inc.id, Approval.consumed.is_(False))):
+        old.consumed = True
+        n += 1
+        audit(db, "system", "approval_superseded", f"{inc.code}:{old.action}", "allowed", f"approval #{old.id}: {reason}")
+    if n and inc.recovery_status == "approved":
+        inc.recovery_status = "not_started"
+    return n
+
+
 def approve(db: Session, incident_id: int, action: str, operator: str, comment: str | None) -> Approval:
     inc = _incident(db, incident_id)
     target = f"{inc.code}:{action}"
@@ -79,6 +91,7 @@ def approve(db: Session, incident_id: int, action: str, operator: str, comment: 
 def reject(db: Session, incident_id: int, operator: str, reason: str) -> Approval:
     inc = _incident(db, incident_id)
     if inc.status not in APPROVABLE_STATUSES:
+        audit(db, operator, "reject", inc.code, "denied", f"incident status is {inc.status}")
         raise HTTPException(409, f"incident is '{inc.status}'; nothing to reject")
     diag = latest_diagnosis(db, inc.id)
     action = diag.payload["recommended_action"] if diag else "none"
@@ -120,6 +133,14 @@ def request_recovery(db: Session, incident_id: int, approval_id: int | None, ope
         raise HTTPException(403, "approval expired; approve again")
     if appr.action not in EXECUTABLE_ACTIONS:  # defence in depth
         raise HTTPException(400, "approved action is not allowlisted")
+    current = latest_diagnosis(db, inc.id)
+    if current is None or appr.diagnosis_id != current.id:
+        # The approval was given for an older diagnosis; the evidence and recommendation may have changed since.
+        appr.consumed = True
+        audit(db, operator, "recover", target, "denied", f"approval #{appr.id} was for a superseded diagnosis")
+        timeline(db, inc.id, "recovery_denied", "system",
+                 f"Recovery request rejected: approval #{appr.id} predates the latest diagnosis; approve again")
+        raise HTTPException(403, "approval was given for an older diagnosis; review the latest diagnosis and approve again")
 
     appr.consumed = True
     before = {k: v for k, v in (live.latest.get(inc.service) or {}).items() if k != "logs"}
@@ -209,12 +230,12 @@ def _checks(sample: dict, th: dict, op: RecoveryOperation, streak: int, needed: 
                "passed": sample.get("health") == "healthy"}]
     for metric, (key, _u, label) in METRICS.items():
         v = sample.get(metric)
-        checks.append({"name": label, "expected": f"< {fmt(metric, th[key])}",
+        checks.append({"name": label, "expected": f"<= {fmt(metric, th[key])}",
                        "observed": fmt(metric, v) if v is not None else "n/a",
                        "passed": v is None or v <= th[key]})
     if sample.get("uptime_s") is not None and op.dispatched_at:
         since = (now() - aware(op.dispatched_at)).total_seconds()
-        checks.append({"name": "Fresh process after restart", "expected": f"uptime < {since:.0f}s",
+        checks.append({"name": "Fresh process after restart", "expected": f"uptime <= {since + 1:.0f}s",  # 1 s clock tolerance
                        "observed": f"{sample['uptime_s']:.0f}s", "passed": sample["uptime_s"] <= since + 1})
     checks.append({"name": "Consecutive healthy samples", "expected": f">= {needed}", "observed": str(streak),
                    "passed": streak >= needed})

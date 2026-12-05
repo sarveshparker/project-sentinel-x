@@ -76,8 +76,20 @@ def build_bundle(db: Session, inc: Incident) -> EvidenceBundle:
     f["signals"] = inc.signals
     f["signal_metrics"] = sorted({s["metric"] for s in inc.signals})
 
+    # ---- evidence window: the 45 s before detection, but never earlier than the end of the previous incident on
+    # this service. Otherwise peaks and log lines of an incident that was just resolved leak into this one.
+    since = detected - timedelta(seconds=45)
+    prev_end = db.scalars(
+        select(Incident.resolved_at).where(Incident.service == inc.service, Incident.id < inc.id,
+                                           Incident.resolved_at.is_not(None))
+        .order_by(Incident.resolved_at.desc())
+    ).first()
+    if prev_end is not None and aware(prev_end) > since:
+        since = aware(prev_end)
+    f["window_start"] = since.isoformat()
+
     # ---- metrics: baseline vs peak vs current, from persisted samples
-    window = _samples_since(db, inc.service, detected - timedelta(seconds=45))
+    window = _samples_since(db, inc.service, since)
     latest = live.latest.get(inc.service) or (window[-1] if window else {})
     baseline = _baseline(db, inc.service, detected) or detector.baseline_summary(inc.service)
     f["latest"] = latest
@@ -106,6 +118,7 @@ def build_bundle(db: Session, inc: Incident) -> EvidenceBundle:
     health = latest.get("health", "unknown")
     f["health"] = health
     f["container_status"] = latest.get("container_status")
+    f["health_text"] = " ".join(latest.get("health_detail") or []).lower()
     bundle.add(
         "health", "Latest health check",
         f"Health probe result: {health}"
@@ -125,7 +138,8 @@ def build_bundle(db: Session, inc: Incident) -> EvidenceBundle:
         )
 
     # ---- logs: every WARN/ERROR/CRITICAL line individually + INFO context
-    lines = [l for l in live.recent_logs(inc.service, 120)
+    # Lines received before the window started belong to an earlier period (or an earlier incident).
+    lines = [l for l in live.recent_logs(inc.service, 120, since=since.timestamp())
              if not any(h in l["line"] for h in EXCLUDED_LOG_HINTS)]
     important, context = [], []
     for l in lines:
@@ -156,12 +170,16 @@ def build_bundle(db: Session, inc: Incident) -> EvidenceBundle:
     for op in ops:
         ver = db.scalars(select(Verification).where(Verification.operation_id == op.id)).first()
         outcome = ver.status if ver else op.status
+        # A job the agent never picked up did not run, so it says nothing about whether the action works.
+        executed = op.dispatched_at is not None
         attempts.append({"action": op.action, "status": op.status, "verification": outcome,
-                         "reason": ver.reason if ver else op.error})
+                         "reason": ver.reason if ver else op.error, "executed": executed})
         bundle.add("attempt", f"Previous recovery attempt #{len(attempts)}",
-                   f"Action {op.action} executed with status {op.status}; verification {outcome}"
-                   + (f": {ver.reason}" if ver and ver.reason else ""),
-                   action=op.action, verification=outcome)
+                   (f"Action {op.action} executed with status {op.status}; verification {outcome}"
+                    + (f": {ver.reason}" if ver and ver.reason else ""))
+                   if executed else
+                   f"Action {op.action} was approved but NEVER EXECUTED ({op.status}: {op.error or 'not dispatched'})",
+                   action=op.action, verification=outcome, executed=executed)
     f["attempts"] = attempts
 
     # ---- operational knowledge base: similar past incidents

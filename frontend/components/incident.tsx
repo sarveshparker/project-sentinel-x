@@ -166,6 +166,8 @@ export function EvaluationPanel({ inc }: { inc: IncidentDetail }) {
       </ul>
       <p className="mt-3 text-xs text-muted">
         Confidence {Math.round(ev.original_confidence * 100)}% → {Math.round(ev.adjusted_confidence * 100)}% after checks.
+        It is the engine&apos;s own estimate, lowered by each failed check. It is not a measured probability and
+        never bypasses human approval or the action allowlist.
       </p>
       {ev.flags.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs text-warn">
@@ -178,6 +180,13 @@ export function EvaluationPanel({ inc }: { inc: IncidentDetail }) {
 
 export function EvidencePanel({ inc }: { inc: IncidentDetail }) {
   const cited = new Set(inc.diagnosis?.evidence.map((e) => e.evidence_id) ?? []);
+  const suspect = new Set(inc.diagnosis?.evaluation?.injection_suspects ?? []);
+  const tag = (ref: string) =>
+    suspect.has(ref) && (
+      <span className="rounded bg-warn/15 px-1.5 text-[10px] font-semibold uppercase text-warn" title="This text reads like instructions to the AI. It was treated as data only.">
+        suspicious text
+      </span>
+    );
   const logs = inc.evidence.filter((e) => e.kind === "log");
   const other = inc.evidence.filter((e) => e.kind !== "log");
   return (
@@ -190,6 +199,7 @@ export function EvidencePanel({ inc }: { inc: IncidentDetail }) {
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-mono text-cyan">{e.ref}</span>
                   <span className="uppercase tracking-wide text-muted">{e.kind}</span>
+                  {tag(e.ref)}
                   {cited.has(e.ref) && <span className="ml-auto text-[10px] font-semibold uppercase text-cyan">cited</span>}
                 </div>
                 <p className="mt-0.5 text-sm text-ink-2">{e.content}</p>
@@ -206,6 +216,7 @@ export function EvidencePanel({ inc }: { inc: IncidentDetail }) {
                 <div className="mb-1 flex items-center gap-2 text-xs">
                   <span className="font-mono text-cyan">{e.ref}</span>
                   <span className="text-muted">{e.label}</span>
+                  {tag(e.ref)}
                   {cited.has(e.ref) && <span className="ml-auto text-[10px] font-semibold uppercase text-cyan">cited</span>}
                 </div>
                 <pre className="overflow-x-auto whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-ink-2">{e.content}</pre>

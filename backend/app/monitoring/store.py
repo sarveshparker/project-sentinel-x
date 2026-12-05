@@ -38,15 +38,17 @@ class LiveStore:
 
     def record(self, service: str, sample: dict[str, Any], logs: list[dict]) -> None:
         with self.lock:
-            sample = {**sample, "ts": time.time()}
+            now = time.time()
+            sample = {**sample, "ts": now}
             self.latest[service] = sample
             self.recent.setdefault(service, deque(maxlen=300)).append(sample)
             ring = self.logs.setdefault(service, deque(maxlen=600))
-            ring.extend(logs)
+            ring.extend({**line, "received": now} for line in logs)  # server clock, independent of the agent's
 
-    def recent_logs(self, service: str, n: int = 50) -> list[dict]:
+    def recent_logs(self, service: str, n: int = 50, since: float | None = None) -> list[dict]:
         with self.lock:
-            return list(self.logs.get(service, ()))[-n:]
+            lines = list(self.logs.get(service, ()))[-n:]
+        return [l for l in lines if since is None or l.get("received", since) >= since]
 
     def recent_samples(self, service: str, seconds: float) -> list[dict]:
         cutoff = time.time() - seconds

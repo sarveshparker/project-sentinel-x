@@ -18,6 +18,7 @@ from app.database import get_db, unit_of_work
 from app.database.models import AuditLog, Incident, MetricSample, RecoveryOperation, TimelineEvent
 from app.incidents.service import (
     ACTIVE_STATUSES,
+    TERMINAL_STATUSES,
     get_thresholds,
     iso,
     now,
@@ -199,7 +200,9 @@ def services(db: Session = Depends(get_db)):
 
 @router.get("/api/logs", tags=["monitoring"])
 def logs(service: str = Query(default=None), limit: int = Query(default=100, ge=1, le=500)):
-    return {"service": service or settings.demo_service, "lines": live.recent_logs(service or settings.demo_service, limit)}
+    lines = live.recent_logs(service or settings.demo_service, limit)
+    return {"service": service or settings.demo_service,
+            "lines": [{"ts": l["ts"], "line": l["line"]} for l in lines]}
 
 
 # ================================================================ incidents
@@ -244,34 +247,42 @@ def investigate(incident_id: int, actor: str = Depends(require_operator), db: Se
         raise HTTPException(404, "incident not found")
     if inc.status in ("recovering", "verifying"):
         raise HTTPException(409, f"cannot re-investigate while '{inc.status}'")
+    if inc.status in TERMINAL_STATUSES:
+        raise HTTPException(409, f"incident is already '{inc.status}'; a new anomaly opens a new incident")
     if not start_investigation(incident_id, "requested by operator"):
         raise HTTPException(409, "an investigation is already running for this incident")
     return {"incident_id": incident_id, "status": "investigation_started"}
 
 
+def _keep_denials(db: Session, fn):
+    """Run a recovery-service call; on a 4xx denial, commit the audit rows it wrote before re-raising."""
+    try:
+        return fn()
+    except HTTPException as exc:
+        if exc.status_code in (400, 403, 409):
+            db.commit()
+        raise
+
+
 @router.post("/api/incidents/{incident_id}/approve", tags=["recovery"])
 def approve(incident_id: int, body: ApproveRequest, actor: str = Depends(require_operator)):
     with unit_of_work() as db:
-        appr = recovery.approve(db, incident_id, body.action, body.operator, body.comment)
+        appr = _keep_denials(db, lambda: recovery.approve(db, incident_id, body.action, body.operator, body.comment))
         return {"approval_id": appr.id, "action": appr.action, "expires_at": iso(appr.expires_at)}
 
 
 @router.post("/api/incidents/{incident_id}/reject", tags=["recovery"])
 def reject(incident_id: int, body: RejectRequest, actor: str = Depends(require_operator)):
     with unit_of_work() as db:
-        appr = recovery.reject(db, incident_id, body.operator, body.reason)
+        appr = _keep_denials(db, lambda: recovery.reject(db, incident_id, body.operator, body.reason))
         return {"approval_id": appr.id, "decision": "rejected"}
 
 
 @router.post("/api/incidents/{incident_id}/recover", tags=["recovery"], status_code=202)
 def recover(incident_id: int, body: RecoverRequest | None = None, actor: str = Depends(require_operator)):
     with unit_of_work() as db:
-        try:
-            op = recovery.request_recovery(db, incident_id, body.approval_id if body else None, "operator")
-        except HTTPException as exc:
-            if exc.status_code in (403, 409):
-                db.commit()  # keep the audit record of the denied attempt
-            raise
+        op = _keep_denials(db, lambda: recovery.request_recovery(
+            db, incident_id, body.approval_id if body else None, "operator"))
         return {"operation": serialize_operation(op), "agent_online": live.agent.online}
 
 
@@ -284,8 +295,20 @@ def operations(limit: int = Query(default=50, ge=1, le=500), db: Session = Depen
 @router.get("/api/audit", tags=["recovery"])
 def audit_log(limit: int = Query(default=50, ge=1, le=500), db: Session = Depends(get_db)):
     rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)).all()
-    return {"entries": [{"id": r.id, "ts": iso(r.ts), "actor": r.actor, "action": r.action, "target": r.target,
+    return {"entries": [{"id": r.id, "ts": iso(r.ts), "actor": _mask_ip(r.actor), "action": r.action, "target": r.target,
                          "outcome": r.outcome, "detail": r.detail} for r in rows]}
+
+
+def _mask_ip(actor: str) -> str:
+    """The audit API is public: show the network, not the full address of whoever failed to authenticate."""
+    if not actor.startswith("ip:"):
+        return actor
+    ip = actor[3:]
+    if "." in ip:
+        return "ip:" + ".".join(ip.split(".")[:3] + ["x"])
+    if ":" in ip:
+        return "ip:" + ":".join(ip.split(":")[:3]) + ":…"
+    return "ip:masked"
 
 
 # ================================================================ demo controls / settings

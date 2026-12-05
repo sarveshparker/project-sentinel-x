@@ -34,7 +34,7 @@ def ingest(push: TelemetryPush) -> dict:
                      f"Recovery agent '{push.agent_id}' connected (executor: {push.executor})")
     a.agent_id, a.executor, a.prometheus_status, a.last_seen = push.agent_id, push.executor, push.prometheus_status, time.time()
 
-    to_investigate: list[int] = []
+    to_investigate: list[tuple[int, str]] = []
     opened: list[str] = []
     for svc in push.services:
         sample = svc.model_dump(exclude={"logs"})
@@ -48,11 +48,16 @@ def ingest(push: TelemetryPush) -> dict:
             inc = active_incident(db, svc.service)
             if signals:
                 _clean_streak[svc.service] = 0
+                known = len(inc.signals) if inc else 0
+                waiting = inc is not None and inc.status == "awaiting_approval"
                 inc, created = open_or_correlate(db, svc.service, signals)
                 if created:
                     db.flush()
-                    to_investigate.append(inc.id)
+                    to_investigate.append((inc.id, "automatic, on detection"))
                     opened.append(inc.code)
+                elif waiting and len(inc.signals) > known:
+                    # The evidence changed under a diagnosis nobody has acted on yet: diagnose again.
+                    to_investigate.append((inc.id, "new correlated signal"))
             elif detector.breaches(sample, th) or sample.get("health") != "healthy":
                 _clean_streak[svc.service] = 0
             else:
@@ -66,8 +71,8 @@ def ingest(push: TelemetryPush) -> dict:
                     timeline(db, inc.id, "auto_resolved", "system",
                              f"Metrics returned to normal for {_clean_streak[svc.service]} consecutive samples "
                              "without intervention; incident auto-resolved")
-    for iid in to_investigate:
-        start_investigation(iid, "automatic, on detection")
+    for iid, trigger in to_investigate:
+        start_investigation(iid, trigger)
     return {"accepted": len(push.services), "incidents_opened": opened}
 
 

@@ -1,9 +1,9 @@
 """The structured contract between the AI (or the rule engine) and the rest of Sentinel."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Category = Literal[
     "cpu_saturation", "memory_exhaustion", "dependency_failure", "service_crash", "configuration_fault", "unknown"
@@ -29,9 +29,26 @@ EXECUTABLE_ACTIONS: dict[str, dict] = {
 ALL_ACTIONS = ("restart_container", "rollback_config", "monitor_only", "manual_investigation")
 
 
+# Output bounds: an over-long answer is truncated rather than stored and rendered verbatim.
+MAX_TEXT = {"summary": 1200, "probable_root_cause": 600, "action_rationale": 800, "uncertainty_notes": 800}
+MAX_ITEMS = {"evidence": 16, "affected_services": 10, "verification_criteria": 8, "alternative_actions": 4}
+
+
+def _clip(v: Any, n: int) -> Any:
+    return v[:n] if isinstance(v, str) else v
+
+
 class CitedEvidence(BaseModel):
     evidence_id: str = Field(description="ID of an evidence item from the bundle, e.g. E3")
     observation: str = Field(description="What this evidence shows, in one sentence")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _bound(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            data = {**data, "evidence_id": _clip(data.get("evidence_id"), 12),
+                    "observation": _clip(data.get("observation"), 600)}
+        return data
 
 
 class Diagnosis(BaseModel):
@@ -48,6 +65,26 @@ class Diagnosis(BaseModel):
     verification_criteria: list[str]
     alternative_actions: list[Action] = Field(default_factory=list)
     uncertainty_notes: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _bound(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for k, n in MAX_TEXT.items():
+            if k in data:
+                data[k] = _clip(data[k], n)
+        for k, n in MAX_ITEMS.items():
+            items = data.get(k)
+            if not isinstance(items, list):
+                continue
+            if k == "alternative_actions":
+                items = list(dict.fromkeys(i for i in items if isinstance(i, str)))
+            elif k in ("affected_services", "verification_criteria"):
+                items = [_clip(i, 300) for i in items]
+            data[k] = items[:n]
+        return data
 
 
 # Gemini `responseSchema` (OpenAPI subset) for constrained JSON decoding.
