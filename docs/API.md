@@ -1,6 +1,6 @@
 # Sentinel X — API reference
 
-Base URL: `http://localhost:8000` locally, or your Render URL. Interactive OpenAPI docs: **`/docs`**.
+Base URL: `http://localhost:8000` locally, or your Render URL. Interactive OpenAPI docs: **`/docs`** (disabled when `ENVIRONMENT=production`). Every response carries `nosniff`, HSTS and `X-Frame-Options: DENY`; `/api/*` responses are `Cache-Control: no-store`. Operator-key checks are rate limited per IP: 10/min on `/api/auth/verify` and 10 failed keys/min on any operator endpoint (429 with `Retry-After`).
 
 Auth:
 - **Public** (read-only): no headers.
@@ -29,11 +29,11 @@ Errors are JSON: `{"detail": "<message>"}`.
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/api/incidents/{id}/reject` | operator | `{"operator", "reason"}`. Records a rejection |
-| GET | `/api/metrics/history?service=&minutes=10` | public | Time series for charts (≤300 points) |
+| GET | `/api/metrics/history?service=&minutes=10&since=` | public | Time series for charts (≤300 points). Optional `since` (ISO time) returns only newer points, for incremental polling |
 | GET | `/api/events?limit=30` | public | Recent events across all incidents |
 | GET | `/api/logs?limit=100` | public | Recent demo-app log lines |
 | GET | `/api/recovery/operations` | public | Operation history |
-| GET | `/api/audit` | public | Security audit log (client IPs masked, e.g. `ip:203.0.113.x`) |
+| GET | `/api/audit` | operator | Security audit log (client IPs masked, e.g. `ip:203.0.113.x`) |
 | GET | `/api/status` | public | Backend, AI (model chain, last error, counts), agent and security configuration |
 | GET | `/api/settings` | public | Thresholds, monitoring config, allowlist, timeouts (no secrets) |
 | PUT | `/api/settings/thresholds` | operator | Partial update of thresholds (validated ranges) |

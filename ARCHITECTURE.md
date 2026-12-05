@@ -101,7 +101,7 @@ The AI **cannot execute anything**. Its output is a recommendation that a human 
 
 | Layer | Control |
 |---|---|
-| Browser | Holds only the operator key the human typed (sessionStorage). It cannot authorise anything by itself |
+| Browser | Holds only the operator key the human typed, in memory (never in storage; a reload signs out). Only the operator name is kept in sessionStorage. It cannot authorise anything by itself |
 | Backend: auth | `X-Operator-Key` checked with constant-time comparison on every state change. Failures are audited with the client IP |
 | Backend: approval | Must match this incident, an action *proposed by the current diagnosis*, and the allowlist. Single-use, 10 min TTL. A newer diagnosis invalidates older approvals. One in-flight operation per incident. Resolved incidents cannot be re-investigated or re-opened |
 | Backend: target | The container name is fixed server-side (`sentinel-demo-app`). No request field can change it |
@@ -109,7 +109,7 @@ The AI **cannot execute anything**. Its output is a recommendation that a human 
 | Agent: allowlist | Re-checks the action (`restart_container`, `rollback_config`, `inject_failure`), the target container, and the scenario name. Refuses and reports anything else |
 | Agent: Docker | Refuses to manage a container without the label `sentinel.managed=true`. No shell or exec, ever |
 | Timeouts | Dispatch 60 s, execution 45 s (backend) / 40 s (agent), verification 90 s |
-| Audit | Every approval, rejection, denial (including denied approvals), dispatch, execution and timeout goes to `audit_log`. The public `/api/audit` masks client IPs; the logged IP is the proxy-appended `X-Forwarded-For` entry |
+| Audit | Every approval, rejection, denial (including denied approvals), dispatch, execution and timeout goes to `audit_log`. `/api/audit` requires the operator key and masks client IPs; the logged IP is the proxy-appended `X-Forwarded-For` entry |
 | Secrets | Only from environment variables. `.env` is git-ignored. The Gemini key is sent in a header (never a URL) and redacted from error text |
 | Demo app | Bound to `127.0.0.1`. Fault injection needs `CHAOS_TOKEN`. CPU/memory limits are set in compose |
 

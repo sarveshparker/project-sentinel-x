@@ -64,3 +64,55 @@ No architecture changes, no new dependencies, no schema migrations (no column ad
 - If a new signal arrives while an incident waits for approval, the diagnosis is re-run and an approval given just
   before is invalidated. The UI shows "Earlier approval invalidated … approve again" in the timeline.
 - Re-investigating a closed incident now returns 409. A recurrence opens a new incident.
+
+---
+
+# Web audit fixes (branch `fix/audit-findings`)
+
+Findings from the full-stack website audit. Same rules as above: no architecture change, no schema migration, design
+unchanged. No new dependencies: the rate limiter is a small in-memory class instead of slowapi.
+
+## Security
+
+| Finding | File(s) | Change |
+|---|---|---|
+| SEC-001 | `frontend/next.config.ts` | `headers()` on every route: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/microphone/geolocation off) and a **report-only** CSP whose `connect-src` is `'self'` plus the origin of `NEXT_PUBLIC_API_URL`. Switch to the enforcing header once it reports clean in production |
+| SEC-002 | `backend/app/api/routes.py`, `frontend/app/recovery/page.tsx`, `frontend/lib/api.ts`, `agent/main.py`, `.env.example` | `GET /api/audit` uses `require_operator`. The Recovery Center shows the audit log only when signed in, otherwise "Sign in to view the audit log". The agent id comes from `AGENT_ID` (default `demo-agent`) instead of the machine hostname |
+| SEC-003 | `backend/app/main.py` | `docs_url`, `redoc_url`, `openapi_url` are `None` when `ENVIRONMENT=production` |
+| SEC-004 | `frontend/lib/operator.ts`, `components/OperatorControl.tsx` | The operator key is held in memory only; sessionStorage keeps just the name (pre-fills the form). The old `sentinel.operator` entry is removed on load. A reload signs out |
+| SEC-005 | `backend/app/main.py` | Plain ASGI middleware: `nosniff`, `Strict-Transport-Security: max-age=63072000; includeSubDomains`, `X-Frame-Options: DENY`, `Cache-Control: no-store` on `/api/*`. (A `BaseHTTPMiddleware` version changed request scheduling enough to make `test_SX006…` race the supervisor loop, so it was replaced) |
+| SEC-006 | `backend/app/api/deps.py`, `routes.py`, `frontend/lib/api.ts` | Per-IP sliding-window limiter: 10/min on `/api/auth/verify`, 10 failed operator keys/min on any operator endpoint. 429 with `Retry-After`. Sign-in shows "Too many sign-in attempts". In-memory, per process |
+
+## API usage and performance
+
+| Finding | File(s) | Change |
+|---|---|---|
+| API-001 | `frontend/hooks/usePoll.ts` (`useSharedPoll`), `hooks/useMetricHistory.ts`, all polling pages, `backend/app/api/routes.py` | Callers of the same endpoint share one request stream (keyed), at the fastest interval among subscribers; existing intervals kept. Active incidents fetched once (`limit=20`, shared with the sidebar badge) and sliced to 10 on the dashboard. Metrics history fetched once, then only newer points via the new optional `since` parameter (backward compatible). Polling pauses while the tab is hidden and refreshes when it is shown |
+| PERF-001 | `frontend/app/page.tsx` | `MetricChart` (recharts) loaded with `next/dynamic`, `ssr: false`, with a 170 px skeleton (same height as the chart) |
+
+## SEO
+
+| Finding | File(s) | Change |
+|---|---|---|
+| SEO-001 | `frontend/app/layout.tsx`, `app/*/layout.tsx` (new) | Title template `%s · Sentinel X`; each route sets its title and description in a server `layout.tsx` (the pages are Client Components) |
+| SEO-002 | `app/robots.ts`, `app/sitemap.ts` (new), `app/layout.tsx` | robots.txt disallows everything (ops console), sitemap lists the 7 routes, root metadata `robots: { index: false, follow: false }` |
+| SEO-003 | `app/layout.tsx`, `app/*/layout.tsx` | `metadataBase` = production URL, Open Graph and Twitter basics, `alternates.canonical` per route (none on `/incidents/[id]`) |
+| SEO-004 | `app/manifest.ts`, `app/apple-icon.tsx` (new) | Web manifest. Apple icon rendered from the sidebar brand mark (`app/favicon.ico` is still the stock Next.js icon, so it was not reused) |
+
+## UX and accessibility
+
+| Finding | File(s) | Change |
+|---|---|---|
+| UX-001 | `components/Shell.tsx`, `OperatorControl.tsx`, `ui.tsx` | Below `sm`: brand on one line, connection pills become dots with the label kept for screen readers, sign-in button icon-only with `aria-label`, right-edge fade on the scrolling mobile nav |
+| A11Y-001 | `components/MetricChart.tsx` | Chart `figure` has `role="img"` and an `aria-label` such as "CPU utilisation over time, current 6%, threshold 85%, within threshold" |
+| A11Y-002 | `components/OperatorControl.tsx`, `ui.tsx` | Focus returns to the header button when the dialog closes (sign-in, or sign-out after a successful sign-in). `Button` accepts `ref` and `ariaLabel` |
+| A11Y-003 | `components/Shell.tsx` | "Skip to content" link to `<main id="main">` |
+| A11Y-004 | `app/services/page.tsx`, `components/incident.tsx`, `MetricChart.tsx` | Services table has an sr-only caption and `scope="col"`. 10 px text raised to 11 px |
+
+## Checks
+
+- Backend: `pytest -q` 70 passed (65 existing + 5 new in `tests/test_security_hardening.py`); existing tests now send the operator key to `/api/audit`. `python -m compileall app` clean.
+- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm run build` clean.
+- Browser check on a local production build against a scratch backend: security headers present, per-route titles and canonicals, the dashboard's 5 endpoints each polled once per interval (history with `since`), charts update, audit log hidden until sign-in, only the name in sessionStorage, focus return, skip link, no horizontal overflow at 375 px.
+
+Not in this branch (to be decided separately): DB-001 persistent storage, BE-001 `GEMINI_API_KEY`, DEV-001 moving the agent, DEV-002 Render plan.
