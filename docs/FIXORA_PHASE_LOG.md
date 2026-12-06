@@ -288,3 +288,69 @@ should we handle first, and why?" is now a suggested question.
 - Affected components for resolved incidents come from the diagnosis, which usually names only the service itself.
 
 **Next**: Phase 7, Replay (an incident's recorded timeline from normal state to final status).
+
+## Phase 7: Replay (incident investigation timeline)
+
+**What it does**: `/replay` reconstructs one incident step by step from what was recorded, and only that. The 11
+steps follow the brief (normal state → metric changes → detection → created → AI investigation → root cause →
+recommendation → approval → execution → verification → final status). Each step is `recorded` (with its real
+timestamp), `not_reached` (incident still open), `not_applicable` (for example no approval because it resolved by
+itself) or `unavailable` (the data was deleted). Play/pause/step controls move a cursor through the steps; the charts
+mark each step and later events fade out. Also shown: the six durations, before/after metrics from the verification,
+related records (demo controls just before detection, deployments, the previous and next incident on the service),
+every recorded event in order, and, for a signed-in operator only, the audit rows. Incident pages link to it
+("Replay step by step").
+
+**How the steps are found** (all in `backend/app/replay/service.py`)
+- Normal state: median of the healthy samples between 5 min and 15 s before detection (at least 3).
+- Metric changes: the start of the unbroken run of out-of-threshold samples that ended in detection, so an isolated
+  earlier blip is not counted. If no single sample crossed a fixed threshold, the step says detection came from the
+  statistical rule.
+- Detection uses the incident's `detected_at`; "created" uses the timestamp of the `detected` event written right
+  after it. The recommendation is never shown before the diagnosis it belongs to.
+- Everything else comes from the diagnosis, approval, recovery-operation and verification rows.
+
+**Files created**
+- `backend/app/replay/__init__.py`, `service.py`
+- `backend/tests/test_replay.py` (9 tests)
+- `frontend/app/replay/layout.tsx`, `page.tsx`
+
+**Files modified**
+- `backend/app/database/models.py`: new table `IncidentMetricArchive`
+- `backend/app/monitoring/ingest.py`: archives incident windows before retention deletes samples
+- `backend/app/api/fixora.py`: the two replay endpoints
+- `frontend/components/MetricChart.tsx`: optional step markers, fixed time range and seconds on the axis (existing
+  charts unchanged)
+- `frontend/components/IncidentWorkspace.tsx` (Replay link), `lib/types.ts`, `lib/api.ts`, `lib/nav.ts`,
+  `components/Shell.tsx`
+- `docs/API.md`
+
+**APIs added**: `GET /api/incidents/{id}/replay` (public), `GET /api/incidents/{id}/replay/audit` (operator key).
+
+**Database changes**: one new table, `incident_metric_archive` (incident id, archive time, window, bucket size,
+sample count, points). Created by `create_all`; no existing table or row is changed.
+
+**Tests**
+- Backend: 142 passed, 1 skipped (Phase 6 ended at 133; +9).
+- Frontend: ESLint clean, TypeScript clean, production build succeeds (`/replay` prerendered).
+- Your local stack: INC-0001 replays with 9 of 11 steps recorded. Its metric samples were deleted before Phase 7
+  existed, so "normal state" and "metric changes" say *data unavailable* and the charts say why; the other steps,
+  durations (2m 28s total), before/after (CPU 100% → 3.3%) and 14 events come from its records.
+- Isolated local stack (own database, throwaway keys, deleted afterwards): 60 s healthy baseline, `cpu_hog`
+  injected, approved, restarted, verified. The replay had all 11 steps recorded and in time order: 29 healthy
+  baseline samples, first breach (CPU 98.3%) 4 s before detection, recovered after 14 s; 70 stored samples charted;
+  before/after CPU 100% → 3.4%, p95 311 ms → 10 ms; both injection events linked as demo controls. Audit endpoint:
+  401 without the key; with it, approve, recover, dispatch and execute.
+- This run found a real problem, now fixed and covered by a test: "metric changes" had picked an isolated 11% error
+  blip from the healthy baseline, 73 s before the real spike.
+- Page checked at 1440 px and 375 px (no overflow), playback, step selection, zoom toggle.
+- Not checked in the browser: the signed-in audit list. Reading the test key to type it into the sign-in form was
+  blocked by a permission rule, so that view was verified through the API only.
+
+**Known limitations**
+- Old incidents (before Phase 7) have no metric history; only new incidents get archived windows.
+- Archived windows keep the worst value per bucket (up to 300 points), not every sample.
+- "Metric changes" uses today's thresholds; if thresholds were changed since, that step reflects the current ones.
+- The `/copilot` page logged a hydration warning in dev during an earlier load; to look at in Phase 11 (Regression).
+
+**Next**: Phase 8, Predict.

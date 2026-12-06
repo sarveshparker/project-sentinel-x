@@ -6,6 +6,7 @@ import type {
   CopilotStatus,
   Deployment,
   PriorityQueue,
+  Replay,
   DeploymentsOverview,
   HistoryPoint,
   ImpactGraph,
@@ -101,6 +102,7 @@ export const api = {
   impactNode: (id: string) => request<ImpactNodeDetail>(`/api/impact/${encodeURIComponent(id)}`),
   priority: (scope: "active" | "all" = "active", limit = 20) =>
     request<PriorityQueue>(`/api/priority?scope=${scope}&limit=${limit}`),
+  replay: (id: number) => request<Replay>(`/api/incidents/${id}/replay`),
   deployments: (limit = 20) => request<DeploymentsOverview>(`/api/deployments?limit=${limit}`),
   copilotStatus: () => request<CopilotStatus>("/api/copilot/status"),
   copilotConversation: (id: string) =>
@@ -113,6 +115,7 @@ export const api = {
     }),
 
   // operator-only (server verifies the key on every call)
+  replayAudit: (id: number) => request<{ entries: AuditEntry[] }>(`/api/incidents/${id}/replay/audit`, { operator: true }),
   audit: (limit = 50) => request<{ entries: AuditEntry[] }>(`/api/audit?limit=${limit}`, { operator: true }),
   verifyOperator: (key: string): Promise<VerifyResult> =>
     fetch(`${API_URL}/api/auth/verify`, { method: "POST", headers: { "x-operator-key": key } }).then(

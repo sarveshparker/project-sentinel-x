@@ -114,6 +114,8 @@ def supervisor_tick() -> list[int]:
         regressions = check_regressions(db)
         if time.time() - _last_prune > 60:
             _last_prune = time.time()
+            from app.replay.service import archive_due
+            archive_due(db)  # copy incident metric windows before retention deletes them (phase 7 replay)
             db.execute(delete(MetricSample).where(
                 MetricSample.ts < now() - timedelta(minutes=settings.sample_retention_minutes)))
             prune_auth_denials(db)

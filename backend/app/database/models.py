@@ -143,6 +143,20 @@ class Deployment(Base):
     comparison: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
+class IncidentMetricArchive(Base):
+    """An incident's metric window, copied from metric_samples before retention deletes it (FIXORA phase 7), so the
+    incident can still be replayed later. Points are bucketed (worst value per bucket); nothing is interpolated."""
+
+    __tablename__ = "incident_metric_archives"
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id"), primary_key=True)
+    archived_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    bucket_s: Mapped[int] = mapped_column(Integer)
+    samples: Mapped[int] = mapped_column(Integer)  # raw samples that went into the points
+    points: Mapped[list] = mapped_column(JSON, default=list)
+
+
 class TimelineEvent(Base):
     __tablename__ = "timeline_events"
     id: Mapped[int] = mapped_column(primary_key=True)

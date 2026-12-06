@@ -50,6 +50,8 @@ Errors are JSON: `{"detail": "<message>"}`.
 | GET | `/api/impact/{node_id}` | public | One component: upstream, downstream, blast radius if it failed (a what-if, even when healthy) and the evidence for its connections. `404` for an unknown id |
 | GET | `/api/deployments?limit=20` | public | Running release (as the app reports it, `null` when unknown), `last_known_good`, `rollback_target` (or `rollback_unavailable_reason`), the operation in flight, the active incident, the regression-check rules, and deployment history with each before/after `comparison` |
 | GET | `/api/priority?scope=active\|all&limit=20` | public | Incidents ranked by a reproducible score (0–100, classes P1–P4). Each row has `score`, `class`, `factors` (points, max, reason), `reasons`, `facts` (the inputs, so the score can be recomputed), `affected_services`, `investigation_order` (likely origins before symptoms, active incidents only) and `recommended_response`. The weights and class thresholds are returned with the result |
+| GET | `/api/incidents/{id}/replay` | public | The incident reconstructed from records only: 11 `stages` (normal state, metric changes, detection, created, investigation, root cause, recommendation, approval, execution, verification, final), each `recorded`, `not_reached`, `not_applicable` or `unavailable` with its real timestamp and summary; `durations`; `metrics` (worst value per bucket, 5 min before detection to 1 min after close, with its `source`); `before_after` (from the verification); `relationships` (demo controls up to 3 min before detection, deployments, previous/next incident on the service); merged `events`. `404` unknown id |
+| GET | `/api/incidents/{id}/replay/audit` | operator | Audit rows that reference this incident or its operations (approve, recover, dispatch, execute…). Rows whose actor is an IP address are never included |
 | POST | `/api/deployments` | operator | **Demo control.** `{"version": "v1"\|"v2", "note"?}` queues `deploy_version` for the agent. `409` while any operation is in flight, while an incident is active on the service, when the running version is unknown, or when that version already runs. Audited |
 
 The Copilot has no tool that changes state: approving, recovering and failure injection stay behind the operator key and the approval workflow above. Tool results are passed to Claude as labelled untrusted data; citations to data it did not read are removed, and any claim of having performed an action gets a correction appended.
@@ -58,6 +60,10 @@ Rolling back for an incident is not a deployments call: it is the recovery actio
 executed through `/api/incidents/{id}/approve` and `/recover` like any other. `/recover` answers `409` (and keeps the
 approval) when there is no rollback target, i.e. the running release was not put in place by a recorded deploy. The
 incident is only `recovered` when verification also sees the app report the target release.
+
+Replay metrics: samples are deleted after `SAMPLE_RETENTION_MINUTES` (120). Before that happens, the monitor copies each
+incident's window into `incident_metric_archive` (worst value per bucket, at most 300 points). Incidents from before
+Phase 7 were never archived, so their replay says the samples are unavailable instead of drawing anything.
 
 Impact health comes only from real signals: agent telemetry (the demo app's `GET /components`, measured over the last 30 s), a `SELECT 1` against the Sentinel database, and agent/Prometheus status. Anything without fresh data (older than 15 s) is `unknown`, never assumed healthy.
 

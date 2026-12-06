@@ -491,3 +491,69 @@ export interface PriorityQueue {
   classes: { class: PriorityClass; min_score: number; label: string }[];
   incidents: PriorityRow[];
 }
+
+// ---------------------------------------------------------------- replay (FIXORA phase 7)
+export type ReplayStageKey =
+  | "normal"
+  | "metric_change"
+  | "detection"
+  | "created"
+  | "investigation"
+  | "root_cause"
+  | "recommendation"
+  | "approval"
+  | "execution"
+  | "verification"
+  | "final";
+export type ReplayStageState = "recorded" | "not_reached" | "not_applicable" | "unavailable";
+
+export interface ReplayStage {
+  key: ReplayStageKey;
+  label: string;
+  state: ReplayStageState;
+  at: string | null;
+  summary: string;
+  lead_s?: number | null;
+  action?: string | null;
+  baseline?: Record<string, number | string | null> | null;
+  diagnoses?: { id: number; run: number; at: string; engine: string; category: string | null; root_cause: string | null; action: string | null; verdict: string | null }[];
+  approvals?: { id: number; at: string; decision: string; action: string; operator: string; comment: string | null }[];
+  operations?: { id: number; action: string; status: string; queued_at: string | null; dispatched_at: string | null; finished_at: string | null; error: string | null }[];
+  verifications?: { id: number; status: string; started_at: string | null; finished_at: string | null; reason: string | null; checks: { name: string; passed: boolean; detail?: string }[] | null }[];
+}
+
+export type ReplayPoint = HistoryPoint & { availability: number | null; version: string | null; samples: number };
+
+export interface ReplayEvent extends TimelineEvent {
+  stage: ReplayStageKey | null;
+  source: "incident" | "demo control" | "deployment";
+}
+
+export interface Replay {
+  incident: { id: number; code: string; title: string; service: string; severity: string; status: IncidentStatus; detected_at: string; resolved_at: string | null; root_cause_category: string | null };
+  generated_at: string;
+  stages: ReplayStage[];
+  durations: {
+    first_breach_to_detection_s: number | null;
+    detection_to_diagnosis_s: number | null;
+    diagnosis_to_approval_s: number | null;
+    approval_to_execution_s: number | null;
+    execution_to_verified_s: number | null;
+    total_s: number | null;
+  };
+  metrics: { window_start: string; window_end: string; bucket_s: number; source: string; points: ReplayPoint[] };
+  thresholds: { cpu_percent: number; memory_percent: number; latency_p95_ms: number; error_rate: number };
+  before_after: {
+    verification_id: number;
+    status: string;
+    note: string;
+    rows: { metric: string; label: string; before: number | string | null; after: number | string | null; before_text: string; after_text: string }[];
+  } | null;
+  relationships: {
+    demo_controls: (TimelineEvent & { before_detection_s: number | null })[];
+    deployments: { id: number; kind: string; from: string | null; to: string; check_status: string | null }[];
+    previous_incident: { id: number; code: string; title: string; status: string; gap_s: number | null } | null;
+    next_incident: { id: number; code: string; title: string; status: string } | null;
+  };
+  events: ReplayEvent[];
+}

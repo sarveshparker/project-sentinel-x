@@ -10,6 +10,7 @@ import {
   History,
   LayoutDashboard,
   ListOrdered,
+  ListVideo,
   MessagesSquare,
   Network,
   RotateCcw,
@@ -41,6 +42,7 @@ const ICON: Record<(typeof NAV)[number]["href"], LucideIcon> = {
   "/copilot": MessagesSquare,
   "/rollback": RotateCcw,
   "/priority": ListOrdered,
+  "/replay": ListVideo,
   "/settings": Settings,
 };
 

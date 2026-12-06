@@ -173,3 +173,28 @@ def priority_queue(scope: str = Query(default="active", pattern="^(active|all)$"
     components, investigation order and recommended response. The weights are returned with the result."""
     from app.priority.scoring import queue
     return queue(db, scope, limit)
+
+
+# ================================================================ replay (phase 7)
+def _incident_or_404(db: Session, incident_id: int):
+    from app.database.models import Incident
+    inc = db.get(Incident, incident_id)
+    if inc is None:
+        raise HTTPException(404, "incident not found")
+    return inc
+
+
+@router.get("/incidents/{incident_id}/replay")
+def incident_replay(incident_id: int, db: Session = Depends(get_db)):
+    """Everything recorded about one incident, in order: the 11 stages from normal state to final status (each with
+    its real timestamp, or marked not reached / not applicable / unavailable), the metric window, durations,
+    before/after metrics, related demo controls and deployments, and the merged event list."""
+    from app.replay.service import build
+    return build(db, _incident_or_404(db, incident_id))
+
+
+@router.get("/incidents/{incident_id}/replay/audit")
+def incident_replay_audit(incident_id: int, actor: str = Depends(require_operator), db: Session = Depends(get_db)):
+    """Audit-log rows about this incident and its recovery operations. Operator only, like the full audit log."""
+    from app.replay.service import audit_for
+    return {"incident_id": incident_id, "entries": audit_for(db, _incident_or_404(db, incident_id))}

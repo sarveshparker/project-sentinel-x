@@ -28,6 +28,9 @@ export function MetricChart({
   axisFormat,
   domainMax,
   height = 170,
+  markers,
+  xDomain,
+  seconds,
 }: {
   points: HistoryPoint[];
   metric: keyof HistoryPoint;
@@ -37,6 +40,12 @@ export function MetricChart({
   axisFormat?: (v: number) => string;
   domainMax?: number;
   height?: number;
+  /** Vertical rules at recorded moments (replay): `active` is drawn in ink, the rest faint. */
+  markers?: { at: string; label: string; active?: boolean }[];
+  /** Fixed time range (ms since epoch) so markers outside the sampled range still line up across charts. */
+  xDomain?: [number, number];
+  /** Show seconds on the time axis (short windows). */
+  seconds?: boolean;
 }) {
   const data = points.map((p) => ({ t: new Date(p.ts).getTime(), v: p[metric] as number | null }));
   const gid = `g-${String(metric)}`;
@@ -66,8 +75,8 @@ export function MetricChart({
               dataKey="t"
               type="number"
               scale="time"
-              domain={["dataMin", "dataMax"]}
-              tickFormatter={(t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              domain={xDomain ?? ["dataMin", "dataMax"]}
+              tickFormatter={(t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}) })}
               tick={{ fill: AXIS, fontSize: 10.5, fontFamily: MONO }}
               axisLine={false}
               tickLine={false}
@@ -99,6 +108,16 @@ export function MetricChart({
                 label={{ value: `threshold ${format(threshold)}`, position: "insideTopRight", fill: THRESH, fontSize: 10.5, fontFamily: MONO }}
               />
             )}
+            {markers?.map((m) => (
+              <ReferenceLine
+                key={`${m.label}-${m.at}`}
+                x={new Date(m.at).getTime()}
+                stroke={m.active ? "#292a24" : AXIS}
+                strokeOpacity={m.active ? 0.9 : 0.35}
+                strokeWidth={m.active ? 1.5 : 1}
+                label={m.active ? { value: m.label, position: "insideTopLeft", fill: "#292a24", fontSize: 10.5, fontFamily: MONO } : undefined}
+              />
+            ))}
             <Area
               type="monotone"
               dataKey="v"

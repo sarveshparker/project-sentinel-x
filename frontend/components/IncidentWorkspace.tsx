@@ -56,7 +56,8 @@ export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "f
       {view !== "investigation" && <VerificationPanel inc={i} />}
       {view !== "recovery" && <EvidencePanel inc={i} />}
 
-      <Card title="Incident timeline" icon={ListOrdered}>
+      <Card title="Incident timeline" icon={ListOrdered}
+        action={<Link href={`/replay?id=${i.id}`} className="font-semibold text-accent hover:underline">Replay step by step →</Link>}>
         <Timeline events={tl.data?.events ?? []} />
       </Card>
       {view === "full" && (
