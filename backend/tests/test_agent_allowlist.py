@@ -30,3 +30,22 @@ def test_refused_job_is_reported_as_failed():
     reports = []
     runner.run({"id": 7, "action": "exec", "target": "sentinel-demo-app"}, lambda *a: reports.append(a))
     assert reports and reports[0][1] == "failed"
+
+
+# ---------------------------------------------------------------- FIXORA phase 5: deploy / rollback
+def test_deploy_actions_only_to_built_in_releases():
+    for action in ("deploy_version", "rollback_deployment"):
+        ok = {"action": action, "target": "sentinel-demo-app", "params": {"version": "v1"}}
+        assert runner.validate(ok) is None
+        for bad in ({"version": "v3"}, {"version": "latest; rm -rf /"}, {}, None):
+            assert "refused" in runner.validate({**ok, "params": bad})
+        assert "refused" in runner.validate({**ok, "target": "postgres"})
+
+
+def test_allowlists_stay_in_sync():
+    """CLAUDE.md: every executable recovery action must be in BOTH the backend and the agent allowlist."""
+    from app.ai.schema import EXECUTABLE_ACTIONS
+    from app.deployments.service import DEPLOYABLE
+    assert set(EXECUTABLE_ACTIONS) <= agent.ALLOWED_ACTIONS
+    assert agent.ALLOWED_ACTIONS - set(EXECUTABLE_ACTIONS) == {"inject_failure", "deploy_version"}  # demo controls
+    assert agent.ALLOWED_VERSIONS == set(DEPLOYABLE)

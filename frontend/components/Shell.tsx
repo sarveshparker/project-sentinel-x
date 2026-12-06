@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   MessagesSquare,
   Network,
+  RotateCcw,
   type LucideIcon,
   Settings,
   ShieldAlert,
@@ -37,6 +38,7 @@ const ICON: Record<(typeof NAV)[number]["href"], LucideIcon> = {
   "/history": History,
   "/impact": Network,
   "/copilot": MessagesSquare,
+  "/rollback": RotateCcw,
   "/settings": Settings,
 };
 

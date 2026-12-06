@@ -39,6 +39,7 @@ class ServiceTelemetry(BaseModel):
     restart_count: int | None = None
     uptime_s: float | None = None
     pid: int | None = None
+    version: str | None = Field(default=None, max_length=20, pattern=r"^v[0-9]{1,3}$")  # release the app reports
     prometheus: dict[str, float | None] = Field(default_factory=dict)
     sources: dict[str, str] = Field(default_factory=dict)
     logs: list[LogLine] = Field(default_factory=list, max_length=200)
@@ -64,6 +65,12 @@ Scenario = Literal["cpu_hog", "memory_leak", "latency_spike", "error_storm", "cr
 
 class InjectFailureRequest(BaseModel):
     scenario: Scenario = "cpu_hog"
+
+
+class DeployRequest(BaseModel):
+    """Deploy one of the releases built into the demo app (FIXORA phase 5; a demo control)."""
+    version: Literal["v1", "v2"]
+    note: str | None = Field(default=None, max_length=300)
 
 
 class ApproveRequest(BaseModel):

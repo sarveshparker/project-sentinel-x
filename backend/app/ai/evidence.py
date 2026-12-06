@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.anomaly.detector import METRICS, detector, fmt
 from app.database import aware
 from app.database.models import Diagnosis, Incident, MetricSample, RecoveryOperation, Verification
+from app.deployments import service as deployments
 from app.incidents.service import TERMINAL_STATUSES, get_thresholds
 from app.monitoring.store import live
 
@@ -128,6 +129,24 @@ def build_bundle(db: Session, inc: Incident) -> EvidenceBundle:
         + (f"; process uptime {latest['uptime_s']:.0f}s" if latest.get("uptime_s") is not None else ""),
         health=health, detail=latest.get("health_detail"), container_status=latest.get("container_status"),
     )
+
+    # ---- recent release change (FIXORA phase 5): recorded deploys only, with the version the app reported
+    dep = deployments.evidence(db, inc.service, detected)
+    f["deployment"] = dep
+    if dep:
+        cmp = dep.get("comparison") or {}
+        changed = [f"{r['metric']} {r['before']:.4g} → {r['after']:.4g}" for r in cmp.get("rules", []) if r["regressed"]]
+        bundle.add(
+            "deployment", f"Deployment #{dep['id']} ({dep['previous_version']} → {dep['version']})",
+            f"Deployment #{dep['id']} changed {inc.service} from {dep['previous_version']} to {dep['version']} "
+            f"{dep['seconds_before_detection']}s before this incident was detected (the agent confirmed the app "
+            f"reported {dep['version']}). Regression check: {dep['check_status']}"
+            + (f" ({'; '.join(changed)})" if changed else "")
+            + f". Running version now: {dep['running_version'] or 'unknown'}; "
+            + (f"rollback target {dep['rollback_target']} (the release before this deployment)." if dep["rollback_target"]
+               else f"no rollback target: {dep['rollback_unavailable_reason']}."),
+            **{k: v for k, v in dep.items() if k != "comparison"},
+        )
 
     # ---- prometheus (if the agent could query it)
     prom = {k: v for k, v in (latest.get("prometheus") or {}).items() if v is not None}

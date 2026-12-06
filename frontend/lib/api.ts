@@ -4,6 +4,8 @@ import type {
   AuditEntry,
   CopilotMessage,
   CopilotStatus,
+  Deployment,
+  DeploymentsOverview,
   HistoryPoint,
   ImpactGraph,
   ImpactNodeDetail,
@@ -96,6 +98,7 @@ export const api = {
   settings: () => request<SettingsInfo>("/api/settings"),
   impact: () => request<ImpactGraph>("/api/impact"),
   impactNode: (id: string) => request<ImpactNodeDetail>(`/api/impact/${encodeURIComponent(id)}`),
+  deployments: (limit = 20) => request<DeploymentsOverview>(`/api/deployments?limit=${limit}`),
   copilotStatus: () => request<CopilotStatus>("/api/copilot/status"),
   copilotConversation: (id: string) =>
     request<{ id: string; messages: CopilotMessage[] }>(`/api/copilot/conversations/${encodeURIComponent(id)}`),
@@ -116,6 +119,8 @@ export const api = {
     ),
   injectFailure: (scenario: Scenario) =>
     post<{ operation_id: number; agent_online: boolean }>("/api/demo/inject-failure", { scenario }),
+  deploy: (version: string, note?: string) =>
+    post<{ deployment: Deployment; agent_online: boolean }>("/api/deployments", { version, note }),
   investigate: (id: number) => post<{ status: string }>(`/api/incidents/${id}/investigate`),
   approve: (id: number, action: Action | string, operator: string, comment?: string) =>
     post<{ approval_id: number }>(`/api/incidents/${id}/approve`, { action, operator, comment }),

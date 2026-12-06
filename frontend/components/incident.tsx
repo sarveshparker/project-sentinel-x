@@ -22,7 +22,7 @@ import type { IncidentDetail, Sample } from "@/lib/types";
 import { OperatorDialog } from "./OperatorControl";
 import { Button, Card, cx, Empty, ErrorNote, IncidentStatusBadge, KV, Pill, SeverityBadge } from "./ui";
 
-const EXECUTABLE = new Set(["restart_container", "rollback_config"]);
+const EXECUTABLE = new Set(["restart_container", "rollback_config", "rollback_deployment"]);
 
 export function IncidentHeader({ inc }: { inc: IncidentDetail }) {
   return (

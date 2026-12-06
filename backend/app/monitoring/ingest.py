@@ -98,6 +98,8 @@ def supervisor_tick() -> list[int]:
     global _last_prune
     from app.recovery.service import supervise
 
+    from app.deployments.service import check_regressions
+
     sm = self_metrics()
     live.record(sm["service"], sm, [])
     with unit_of_work() as db:
@@ -109,9 +111,12 @@ def supervisor_tick() -> list[int]:
                      f"Recovery agent '{a.agent_id}' stopped reporting (> {settings.agent_offline_after_s:.0f}s)")
             audit(db, "system", "agent_offline", a.agent_id or "agent", "failed")
         reinvestigate = supervise(db)
+        regressions = check_regressions(db)
         if time.time() - _last_prune > 60:
             _last_prune = time.time()
             db.execute(delete(MetricSample).where(
                 MetricSample.ts < now() - timedelta(minutes=settings.sample_retention_minutes)))
             prune_auth_denials(db)
+    for iid, trigger in regressions:  # bad deploy detected: diagnose now (as on detection), not as a re-investigation
+        start_investigation(iid, trigger)
     return reinvestigate

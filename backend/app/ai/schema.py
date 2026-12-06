@@ -7,9 +7,9 @@ from pydantic import BaseModel, Field, model_validator
 
 Category = Literal[
     "cpu_saturation", "memory_exhaustion", "dependency_failure", "service_crash", "configuration_fault",
-    "latency_degradation", "unknown"
+    "latency_degradation", "deployment_regression", "unknown"
 ]
-Action = Literal["restart_container", "rollback_config", "monitor_only", "manual_investigation"]
+Action = Literal["restart_container", "rollback_config", "rollback_deployment", "monitor_only", "manual_investigation"]
 
 # Only these can be executed by the recovery agent (and only after human approval).
 EXECUTABLE_ACTIONS: dict[str, dict] = {
@@ -26,8 +26,16 @@ EXECUTABLE_ACTIONS: dict[str, dict] = {
         "requires_approval": True,
         "description": "Restores the last known-good runtime config of the demo application and restarts it.",
     },
+    "rollback_deployment": {
+        "label": "Roll back to the previous release, then restart",
+        "risk": "medium",
+        "requires_approval": True,
+        "description": "Redeploys the release that ran before the most recent deployment (only the demo app's built-in "
+                       "releases), restarts it, and is verified only when the app reports that release and healthy "
+                       "metrics.",
+    },
 }
-ALL_ACTIONS = ("restart_container", "rollback_config", "monitor_only", "manual_investigation")
+ALL_ACTIONS = ("restart_container", "rollback_config", "rollback_deployment", "monitor_only", "manual_investigation")
 
 
 # Output bounds: an over-long answer is truncated rather than stored and rendered verbatim.

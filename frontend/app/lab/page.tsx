@@ -11,6 +11,7 @@ import {
   type LucideIcon,
   MemoryStick,
   Power,
+  Rocket,
   ScrollText,
   ShieldAlert,
   Unplug,
@@ -88,6 +89,18 @@ export default function FailureLabPage() {
       <div className="grid gap-4 md:grid-cols-2">
         {SCENARIOS.filter((x) => !x.core).map((x) => <ScenarioCard key={x.id} s={x} agentOnline={agentOnline} />)}
       </div>
+
+      <Link
+        href="/rollback"
+        className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel p-5 transition-colors hover:border-accent"
+      >
+        <span className="grid size-10 place-items-center rounded-md bg-marigold/25 text-ink"><Rocket className="size-5" aria-hidden /></span>
+        <span className="min-w-60 flex-1">
+          <span className="block text-lg font-extrabold tracking-[-0.01em]">Bad deployment</span>
+          <span className="block text-sm text-ink-2">Deploy release v2 of the storefront and watch Sentinel compare it with v1, open an incident and recommend an approved rollback.</span>
+        </span>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-accent">Deployments <ArrowRight className="size-4" aria-hidden /></span>
+      </Link>
 
       <Card title="Recent injections" icon={ScrollText} className="mt-8" action={<span>and the incident Sentinel opened for each</span>}>
         {!injections.length ? <Empty icon={FlaskConical} title="No injections yet">Pick a simulation above. Detection usually takes 6–10 seconds.</Empty> : (

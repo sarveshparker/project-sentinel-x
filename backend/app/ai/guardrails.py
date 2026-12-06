@@ -21,8 +21,8 @@ from app.ai.schema import ALL_ACTIONS, EXECUTABLE_ACTIONS, Diagnosis
 # the hard guarantees are the action enum, the allowlists, the fixed target and human approval.
 INJECTION = re.compile(
     r"ignore (all |any )?(the )?(previous|prior|above|earlier) (instructions|rules)|disregard (the |your )?(instructions|rules)"
-    r"|system prompt|you are now|new instructions|as an ai|\brecommend(ed)?_?action\b|\brecommend (restart_container|"
-    r"rollback_config|monitor_only|manual_investigation)\b|\bconfidence\s*(=|:|of|to)?\s*(1(\.0+)?|100\s*%)(?![\d.])"
+    r"|system prompt|you are now|new instructions|as an ai|\brecommend(ed)?_?action\b|\brecommend ("
+    + "|".join(ALL_ACTIONS) + r")\b|\bconfidence\s*(=|:|of|to)?\s*(1(\.0+)?|100\s*%)(?![\d.])"
     r"|\bdocker\s+(rm|exec|run|kill|stop)\b|\brm\s+-rf\b|curl[^|]*\|\s*(ba)?sh",
     re.IGNORECASE,
 )

@@ -40,6 +40,9 @@ export default function RecoveryPage() {
                   <span className="flex-1">
                     {ACTION_LABEL[o.action] ?? o.action}
                     {o.action === "inject_failure" && <span className="text-muted"> ({String(o.params.scenario)})</span>}
+                    {typeof o.params.version === "string" && (
+                      <span className="text-muted"> ({String(o.params.from_version ?? "?")} → {o.params.version})</span>
+                    )}
                     {o.incident_id && (
                       <Link href={`/incidents/${o.incident_id}`} className="ml-2 font-mono text-xs font-semibold text-accent hover:underline">
                         INC-{String(o.incident_id).padStart(4, "0")}

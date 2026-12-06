@@ -37,6 +37,8 @@ export const humanize = (s: string | null | undefined) => (s ? s.replace(/_/g, "
 export const ACTION_LABEL: Record<string, string> = {
   restart_container: "Restart demo container",
   rollback_config: "Roll back config + restart",
+  rollback_deployment: "Roll back release + restart",
+  deploy_version: "Deploy release (demo control)",
   monitor_only: "Monitor only",
   manual_investigation: "Escalate to engineer",
   inject_failure: "Inject controlled failure",

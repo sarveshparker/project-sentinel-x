@@ -24,6 +24,7 @@ from app.anomaly.detector import METRICS, detector, fmt
 from app.config import settings
 from app.database import aware
 from app.database.models import Approval, Incident, RecoveryOperation, Verification
+from app.deployments import service as deployments
 from app.incidents.service import audit, get_thresholds, latest_diagnosis, now, timeline
 from app.monitoring.store import live
 
@@ -142,12 +143,23 @@ def request_recovery(db: Session, incident_id: int, approval_id: int | None, ope
                  f"Recovery request rejected: approval #{appr.id} predates the latest diagnosis; approve again")
         raise HTTPException(403, "approval was given for an older diagnosis; review the latest diagnosis and approve again")
 
+    if appr.action == "rollback_deployment":
+        _dep, target_version, why = deployments.rollback_target(db, inc.service)
+        if target_version is None:  # checked before the approval is used, so it stays valid if the cause is fixed
+            audit(db, operator, "recover", f"{target}:{appr.action}", "denied", why)
+            timeline(db, inc.id, "recovery_denied", "system", f"Rollback not possible: {why}")
+            raise HTTPException(409, f"rollback is not possible: {why}")
+
     appr.consumed = True
-    before = {k: v for k, v in (live.latest.get(inc.service) or {}).items() if k != "logs"}
+    before = {k: v for k, v in (live.latest.get(inc.service) or {}).items() if k not in ("logs", "components")}
     op = RecoveryOperation(incident_id=inc.id, approval_id=appr.id, action=appr.action,
                            target=settings.demo_container, requested_by=appr.operator, before_metrics=before)
     db.add(op)
     db.flush()
+    if op.action == "rollback_deployment":
+        rb = deployments.queue_rollback(db, inc, op, appr.operator)
+        timeline(db, inc.id, "deployment", "system",
+                 f"Rollback #{rb.id}: {inc.service} {rb.previous_version} → {rb.version} requested", deployment_id=rb.id)
     inc.status = "recovering"
     inc.recovery_status = "queued"
     inc.attempts += 1
@@ -201,6 +213,9 @@ def apply_result(db: Session, op_id: int, status: str, output: str | None, error
     op.finished_at = now()
     op.output, op.error = output, error
     audit(db, f"agent:{agent_id}", "execute", f"op#{op.id}:{op.action}", status, error or output)
+    deployments.on_operation_finished(db, op)
+    if op.incident_id is None and op.action == "deploy_version":
+        return op, False
     if op.incident_id is None:
         timeline(db, None, "failure_injection", "agent",
                  f"Controlled failure '{op.params.get('scenario')}' {'injected' if status == 'succeeded' else 'FAILED: ' + (error or '')}")
@@ -237,6 +252,10 @@ def _checks(sample: dict, th: dict, op: RecoveryOperation, streak: int, needed: 
         since = (now() - aware(op.dispatched_at)).total_seconds()
         checks.append({"name": "Fresh process after restart", "expected": f"uptime <= {since + 1:.0f}s",  # 1 s clock tolerance
                        "observed": f"{sample['uptime_s']:.0f}s", "passed": sample["uptime_s"] <= since + 1})
+    if getattr(op, "action", None) == "rollback_deployment":
+        want = (op.params or {}).get("version")
+        checks.append({"name": "Running release", "expected": want, "observed": sample.get("version") or "n/a",
+                       "passed": sample.get("version") == want})
     checks.append({"name": "Consecutive healthy samples", "expected": f">= {needed}", "observed": str(streak),
                    "passed": streak >= needed})
     return checks
@@ -253,7 +272,8 @@ def verification_step(db: Session, service: str, sample: dict) -> None:
         op = db.get(RecoveryOperation, ver.operation_id)
         if time.time() - aware(op.finished_at).timestamp() < 2:
             continue  # ignore samples collected before the restart settled
-        ok = sample.get("health") == "healthy" and not detector.breaches(sample, th)
+        ok = sample.get("health") == "healthy" and not detector.breaches(sample, th) and (
+            op.action != "rollback_deployment" or sample.get("version") == (op.params or {}).get("version"))
         ver.samples_seen += 1
         ver.healthy_streak = ver.healthy_streak + 1 if ok else 0
         ver.after = {k: v for k, v in sample.items() if k != "logs"}
@@ -298,12 +318,13 @@ def supervise(db: Session) -> list[int]:
             continue
         op.status, op.error, op.finished_at = "timed_out", reason, t
         audit(db, "system", "timeout", f"op#{op.id}:{op.action}", "failed", reason)
+        dep = deployments.on_operation_finished(db, op)
         if op.incident_id:
             inc = db.get(Incident, op.incident_id)
             inc.status, inc.recovery_status = "recovery_failed", "timed_out"
             timeline(db, inc.id, "recovery_failed", "system", f"Operation #{op.id} timed out: {reason}")
             reinvestigate.append(inc.id)
-        else:
+        elif dep is None:
             timeline(db, None, "failure_injection", "system", f"Failure injection #{op.id} timed out: {reason}")
 
     for ver in db.scalars(select(Verification).where(Verification.status == "running")):

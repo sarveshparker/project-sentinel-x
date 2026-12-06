@@ -121,3 +121,94 @@ startup. No existing table is changed.
 
 **Next**: Phase 5, rollback of a bad deployment (real demo-app versions, regression detection, approval-gated
 rollback with verification).
+
+## Phase 5: Rollback (real releases, bad-deploy detection, approval-gated rollback)
+
+**What it does.** The storefront now has two real releases. **v1** is the stable build. **v2** adds a promotions
+lookup to checkout that is slow and fails on some orders: a realistic bad deploy. A new page, `/rollback`
+(*Deployments* in the Advanced intelligence group), shows the running release, the last known good release, the
+rollback target and the deployment history with a before/after comparison. An operator can deploy a release from there
+(labelled **demo control**).
+
+**How it works.**
+1. *Deploy.* The backend queues `deploy_version`. The agent checks the version against its own allowlist (v1, v2), asks
+   the demo app to stage it (`POST /admin/release`, chaos-token protected), restarts the app and reads `GET /version`.
+   It reports success only if the app says it is running the requested release.
+2. *Detect.* Every telemetry sample now carries the release the app reports. About 70 s after a deploy, the regression
+   check compares the 120 s before (old release) with 10–70 s after (new release): regressed if the error rate rose by
+   ≥ 5 points (and is ≥ 5%), p95 latency is ≥ 1.5× and ≥ +150 ms, or availability fell by ≥ 10 points. Fewer than 10
+   samples on either side is *inconclusive*, never *clean*. A regression opens an incident or is added to the open one.
+3. *Diagnose.* The evidence now includes the recent deploy. The rule engine names a new category,
+   `deployment_regression`, and recommends `rollback_deployment` when a recorded deploy came shortly before the problem,
+   the previous release is known, and there are no CPU/memory/config signals pointing elsewhere.
+4. *Roll back.* Same workflow as every recovery: operator approval (single-use, 10 min), then the agent redeploys the
+   previous release. The incident is only **recovered** when verification sees healthy metrics **and** the app
+   reporting the previous release. A dashboard status change alone never counts.
+
+**Safety.**
+- `rollback_deployment` was added to both allowlists (`EXECUTABLE_ACTIONS` and the agent's `ALLOWED_ACTIONS`), and
+  `deploy_version` to the agent only (a demo control, like `inject_failure`). A new test fails if the two drift.
+- Only the two releases built into the demo app can be deployed. The version is checked by the API schema, the backend
+  and the agent; nothing from the network becomes a command or a container name.
+- Deploys are refused while an incident is active, so a deploy can't bypass the approval workflow. They are also
+  refused while another operation runs or while the running release is unknown. Every refusal is audited.
+- A rollback with no known target is refused (`409`) without using up the approval.
+
+**Files created**
+- `backend/app/deployments/__init__.py`, `service.py` (deploy, rollback target, regression check, evidence)
+- `backend/tests/test_deployments.py` (9 tests, including the demo app's release switch)
+- `frontend/app/rollback/layout.tsx`, `page.tsx`
+
+**Files modified**
+- `demo-app/main.py`: releases v1/v2 chosen at startup from `release.json`; v2's promotions step; `version` in
+  `/health` and `/stats`; `GET /version`; `POST /admin/release`
+- `agent/main.py`: `deploy_version` and `rollback_deployment` (versions v1/v2 only, verified via `/version`); sends
+  `version` with telemetry; `DEMO_DATA_DIR` (local setting, process executor only)
+- `backend/app/ai/schema.py` (action, category), `fallback.py` (deployment rule), `evidence.py` (deployment item),
+  `gemini.py` and `guardrails.py` (action list taken from the schema instead of repeated), `investigator.py`
+- `backend/app/recovery/service.py` (rollback target, version check in verification, deploy outcomes and timeouts),
+  `monitoring/ingest.py` (regression check every 2 s), `incidents/service.py` (incident title), `schemas.py`
+  (`version`, `DeployRequest`), `database/models.py` (`Deployment`), `api/fixora.py` (2 endpoints),
+  `copilot/claude.py` (prompt lists the new action)
+- `backend/tests/test_agent_allowlist.py` (+2 tests)
+- Frontend: `lib/types.ts`, `lib/api.ts`, `lib/format.ts`, `lib/nav.ts`, `components/Shell.tsx`,
+  `components/incident.tsx` (rollback can be approved), `app/recovery/page.tsx` (shows `v2 → v1`), `app/lab/page.tsx`
+  (a link to the bad-deployment story)
+- `docs/API.md`, `.env.example`
+
+**APIs added**: `GET /api/deployments`, `POST /api/deployments` (operator). Demo app: `GET /version`,
+`POST /admin/release`. New recovery action: `rollback_deployment`.
+
+**Database changes**: one new table, `deployments`, created automatically at startup. Telemetry rows gain a `version`
+field inside their existing JSON column. No existing table or row is changed.
+
+**Tests**
+- Backend: 125 passed, 1 skipped (Phase 4 ended at 114; +11). The deployment tests were run three times in a row to
+  check for flakiness.
+- Frontend: ESLint clean, TypeScript clean, production build succeeds (`/rollback` prerendered).
+- **End to end with real processes** (an isolated local stack on ports 8020/8022 with its own database, throwaway
+  keys generated for the test and then deleted, Gemini off so the rule engine answered, real agent, real demo app,
+  real restarts):
+  - deploy v2 → the agent confirmed "the app reports version v2"; an incident opened 4 s later
+  - diagnosis (rule-based): `deployment_regression` → `rollback_deployment`, confidence 0.75
+  - regression check: error rate 1.1% → 18.7%, p95 10 → 450 ms, availability 98.9% → 81.3% (21 and 30 samples) →
+    regressed
+  - recover before approval → `403`; approve → recover → the agent rolled back to v1
+  - verification passed all 8 checks, including "Running release: expected v1, observed v1"
+  - last known good = v1 (verified rollback)
+  - The page was checked against that data at 1440 px and phone width (no overflow, no new console errors), and the
+    incident page shows the deployment evidence and the "Roll back release + restart" approval.
+- Your normal local stack (8000/8002) was restarted on the new code; it reports v1 and was not deployed to.
+- Not tested: Gemini's own choice of `rollback_deployment` (its prompt and schema allow it, and the guardrails compare
+  it with the rule engine); Docker executor deploys (same agent code path as the process executor).
+
+**Known limitations**
+- Two built-in releases only; this models a deploy, it does not build or ship real artifacts.
+- Live anomaly detection often opens the incident before the 70 s regression check; the check then adds its
+  comparison to that incident. Very small regressions below every rule are reported as *clean*.
+- With the Docker executor the release file lives in the container's `/app/data`, so it survives restarts but not
+  re-creating the container (which goes back to v1).
+- The rollback target is the release before the latest recorded deploy; releases that were running before Phase 5
+  have no recorded deploy, so they have no rollback target (shown as "—" with the reason).
+
+**Next**: Phase 6, priority (incident ranking from severity, blast radius and customer impact).

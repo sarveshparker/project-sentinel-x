@@ -48,8 +48,15 @@ Errors are JSON: `{"detail": "<message>"}`.
 | POST | `/api/copilot/ask` | public, 8/min per IP | `{"question" (1–500 chars), "conversation_id"?}`. Answers from read-only tools with citations `[C1]`; Claude when `ANTHROPIC_API_KEY` is set, otherwise deterministic. Returns `{conversation_id, message}`; `message` lists `citations`, `tools` used, `engine`, `fallback_reason` and `guardrails`. `429` over the limit |
 | GET | `/api/copilot/conversations/{id}` | public | A stored conversation (the id is a random 32-hex token held by the browser; kept 7 days) |
 | GET | `/api/impact/{node_id}` | public | One component: upstream, downstream, blast radius if it failed (a what-if, even when healthy) and the evidence for its connections. `404` for an unknown id |
+| GET | `/api/deployments?limit=20` | public | Running release (as the app reports it, `null` when unknown), `last_known_good`, `rollback_target` (or `rollback_unavailable_reason`), the operation in flight, the active incident, the regression-check rules, and deployment history with each before/after `comparison` |
+| POST | `/api/deployments` | operator | **Demo control.** `{"version": "v1"\|"v2", "note"?}` queues `deploy_version` for the agent. `409` while any operation is in flight, while an incident is active on the service, when the running version is unknown, or when that version already runs. Audited |
 
 The Copilot has no tool that changes state: approving, recovering and failure injection stay behind the operator key and the approval workflow above. Tool results are passed to Claude as labelled untrusted data; citations to data it did not read are removed, and any claim of having performed an action gets a correction appended.
+
+Rolling back for an incident is not a deployments call: it is the recovery action `rollback_deployment`, approved and
+executed through `/api/incidents/{id}/approve` and `/recover` like any other. `/recover` answers `409` (and keeps the
+approval) when there is no rollback target, i.e. the running release was not put in place by a recorded deploy. The
+incident is only `recovered` when verification also sees the app report the target release.
 
 Impact health comes only from real signals: agent telemetry (the demo app's `GET /components`, measured over the last 30 s), a `SELECT 1` against the Sentinel database, and agent/Prometheus status. Anything without fresh data (older than 15 s) is `unknown`, never assumed healthy.
 
@@ -63,7 +70,8 @@ Impact health comes only from real signals: agent telemetry (the demo app's `GET
 
 `ServiceTelemetry`: `service, cpu_percent, memory_mb, memory_percent, latency_p50_ms, latency_p95_ms, error_rate (0–1),
 request_rate, availability (0–1), health ("healthy"|"degraded"|"down"|"unknown"), health_detail[], container_status,
-restart_count, uptime_s, pid, prometheus{}, sources{}, logs[{ts, line}]`.
+restart_count, uptime_s, pid, version ("v1"…, the release the app reports), prometheus{}, sources{}, logs[{ts, line}],
+components[]`.
 
 ## Example: the whole loop with curl
 

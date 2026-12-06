@@ -10,6 +10,12 @@ This is a deliberately small but realistic FastAPI service:
 CONTROLLED FAILURE INJECTION (demo only)
   POST /admin/faults  {"scenario": "..."}   — requires header X-Chaos-Token
   POST /admin/rollback                       — removes a persisted bad config
+  POST /admin/release   {"version": "v1"|"v2"} — stages a release; it runs after the next restart (a deploy)
+
+RELEASES (FIXORA phase 5): the code below contains two real releases. v1 is the stable build. v2 adds a promotions
+lookup to checkout that is slow and fails on some orders: a realistic bad deploy. Which release runs is chosen at
+startup from DATA_DIR/release.json (written by POST /admin/release), so deploying or rolling back means staging a
+version and restarting the process/container, exactly like a real deployment.
 
 Scenarios are written to look like real production failures in the logs
 (a runaway batch job, a leaking cache, a saturated DB connection pool, an upstream outage, a crash,
@@ -41,6 +47,11 @@ SERVICE_NAME = os.getenv("SERVICE_NAME", "shopfront-api")
 CHAOS_TOKEN = os.getenv("CHAOS_TOKEN", "")
 DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).parent / "data"))
 CONFIG_FILE = DATA_DIR / "runtime-config.json"
+RELEASE_FILE = DATA_DIR / "release.json"
+RELEASES = {
+    "v1": {"build": "2026.12.1", "notes": "stable checkout"},
+    "v2": {"build": "2026.12.2", "notes": "adds promotions lookup to checkout"},
+}
 MEMORY_BUDGET_MB = int(os.getenv("MEMORY_BUDGET_MB", "512"))
 SLO_P95_MS = float(os.getenv("SLO_P95_MS", "200"))
 STARTED_AT = time.time()
@@ -99,6 +110,25 @@ def load_runtime_config() -> dict:
     except Exception as exc:  # corrupt file is itself a config fault
         return {"valid": False, "error": str(exc)}
 
+
+def load_release() -> str:
+    """The release this process runs. Missing file → v1 (the stable default); a corrupt file is logged, not guessed."""
+    try:
+        v = json.loads(RELEASE_FILE.read_text()).get("version")
+    except FileNotFoundError:
+        return "v1"
+    except Exception as exc:
+        log.error("release: cannot read %s (%s); starting the stable release v1", RELEASE_FILE, exc)
+        return "v1"
+    if v not in RELEASES:
+        log.error("release: unknown version %r in %s; starting the stable release v1", v, RELEASE_FILE)
+        return "v1"
+    return v
+
+
+APP_VERSION = load_release()
+log.info("release: %s %s (build %s, %s) starting", SERVICE_NAME, APP_VERSION, RELEASES[APP_VERSION]["build"],
+         RELEASES[APP_VERSION]["notes"])
 
 runtime_config = load_runtime_config()
 if not runtime_config.get("valid", True):
@@ -191,9 +221,21 @@ def catalog():
     return {"items": [{"sku": f"SKU-{i:03d}", "price": 10 + i} for i in range(20)]}
 
 
+def apply_promotions(seed: int) -> None:
+    """Release v2 only: looks up promotions for every order. The lookup is uncached (slow) and the new discount code
+    does not handle orders without a promotion, so roughly a third of orders fail with a 500."""
+    time.sleep(random.uniform(0.25, 0.45))
+    if seed % 10 < 3:
+        log.error("checkout: TypeError in apply_promotions(): 'NoneType' object is not subscriptable "
+                  "(release %s, build %s)", APP_VERSION, RELEASES[APP_VERSION]["build"])
+        raise HTTPException(500, "internal error")
+
+
 @app.post("/api/orders")
 @app.get("/api/orders")
 def create_order():
+    if APP_VERSION == "v2":
+        apply_promotions(random.randint(0, 10**9))
     if not runtime_config.get("valid", True) and random.random() < 0.6:
         state.payments.append((time.time(), False, "invalid provider URL in runtime config"))
         log.error("payments: cannot reach provider at %r (invalid URL from runtime config)",
@@ -242,8 +284,20 @@ def health():
         "problems": problems,
         "uptime_s": round(now - STARTED_AT, 1),
         "pid": os.getpid(),
+        "version": APP_VERSION,
     }
     return JSONResponse(body, status_code=503 if problems else 200)
+
+
+@app.get("/version")
+def version():
+    """The release this process is actually running (read at startup), and what is staged for the next start."""
+    try:
+        staged = json.loads(RELEASE_FILE.read_text()).get("version")
+    except Exception:
+        staged = None
+    return {"service": SERVICE_NAME, "version": APP_VERSION, "build": RELEASES[APP_VERSION]["build"],
+            "staged": staged or "v1", "started_at": STARTED_AT, "pid": os.getpid()}
 
 
 @app.get("/stats")
@@ -264,6 +318,7 @@ def stats():
         "session_cache_mb": round(cache_mb(), 1),
         "rss_mb": round(rss_mb(), 1),
         "uptime_s": round(now - STARTED_AT, 1),
+        "version": APP_VERSION,
     }
 
 
@@ -403,6 +458,24 @@ def inject_fault(req: FaultRequest, x_chaos_token: str | None = Header(default=N
         log.info("config: runtime config reloaded from %s (rev 42)", CONFIG_FILE)
         log.error("config: invalid PAYMENTS_PROVIDER_URL=%r — payment calls will fail", "htps:/payments.internal")
     return {"injected": s, "pid": os.getpid()}
+
+
+class ReleaseRequest(BaseModel):
+    version: str
+
+
+@app.post("/admin/release")
+def stage_release(req: ReleaseRequest, x_chaos_token: str | None = Header(default=None)):
+    """Stages a release for the next start (used by the agent's deploy_version / rollback_deployment actions)."""
+    require_chaos_token(x_chaos_token)
+    if req.version not in RELEASES:
+        raise HTTPException(422, f"unknown version; allowed: {', '.join(RELEASES)}")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = RELEASE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"version": req.version, "staged_at": time.time()}))
+    tmp.replace(RELEASE_FILE)  # atomic: a crash never leaves a half-written release file
+    log.info("release: %s staged (running %s); takes effect on restart", req.version, APP_VERSION)
+    return {"staged": req.version, "running": APP_VERSION}
 
 
 @app.post("/admin/rollback")

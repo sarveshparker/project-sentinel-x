@@ -79,6 +79,8 @@ def _title(signals: list[dict]) -> str:
         parts.append("elevated error rate")
     if "health" in metrics and not parts:
         parts.append("health check degraded")
+    if "deployment" in metrics:
+        parts.insert(0, "regression after a deployment")
     text = " with ".join([parts[0], ", ".join(parts[1:])]) if len(parts) > 1 else (parts[0] if parts else "Anomaly")
     return text[0].upper() + text[1:]
 

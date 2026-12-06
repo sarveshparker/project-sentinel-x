@@ -6,20 +6,21 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api.deps import RateLimiter, _client
-from app.api.routes import STALE_AFTER_S, _target_status
+from app.api.deps import RateLimiter, _client, require_operator
+from app.api.routes import STALE_AFTER_S, _keep_denials, _target_status
 from app.config import settings
 from app.copilot import service as copilot
-from app.database import get_db
+from app.database import get_db, unit_of_work
+from app.deployments import service as deployments
 from app.impact.analysis import analyse, blast_radius, downstream, impact_score, upstream
 from app.impact.topology import CRITICALITY_WEIGHT, EDGES, NODE_BY_ID, NODES
 from app.incidents.service import get_thresholds, iso, now
 from app.monitoring.store import live
-from app.schemas import CopilotAsk
+from app.schemas import CopilotAsk, DeployRequest
 
 router = APIRouter(prefix="/api", tags=["advanced intelligence"])
 
@@ -144,3 +145,21 @@ def copilot_conversation(conversation_id: str = Path(pattern=r"^[0-9a-f]{32}$"),
     if not conv:
         raise HTTPException(404, "conversation not found")
     return conv
+
+
+# ================================================================ deployments and rollback (phase 5)
+@router.get("/deployments")
+def deployments_overview(limit: int = Query(default=20, ge=1, le=100), db: Session = Depends(get_db)):
+    """Running release (as reported by the app), last known good, rollback target, and deployment history with the
+    before/after regression check."""
+    return deployments.overview(db, limit)
+
+
+@router.post("/deployments", status_code=202)
+def deploy(body: DeployRequest, actor: str = Depends(require_operator)):
+    """Demo control: deploy one of the demo app's built-in releases. Refused while another operation is in flight or
+    an incident is active. Rolling back for an incident is not done here: it is the approved `rollback_deployment`."""
+    with unit_of_work() as db:
+        _op, dep = _keep_denials(db, lambda: deployments.queue_deploy(db, body.version, body.note, "operator"))
+        return {"deployment": deployments.serialize(db, dep), "agent_online": live.agent.online,
+                "note": "Demo control: the local agent deploys a release built into the demo application only"}

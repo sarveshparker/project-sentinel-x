@@ -9,7 +9,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.ai.evidence import EvidenceBundle
-from app.ai.schema import EXECUTABLE_ACTIONS, GEMINI_RESPONSE_SCHEMA, Diagnosis
+from app.ai.schema import ALL_ACTIONS, EXECUTABLE_ACTIONS, GEMINI_RESPONSE_SCHEMA, Diagnosis
 from app.config import settings
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -25,8 +25,10 @@ RULES — follow strictly:
 2. Every claim in `evidence` must cite the ID (E1, E2, …) of a provided evidence item.
 3. If evidence is insufficient or contradictory, say so in `uncertainty_notes`, lower `confidence`,
    and prefer `manual_investigation`.
-4. `recommended_action` MUST be one of: restart_container, rollback_config, monitor_only, manual_investigation.
+4. `recommended_action` MUST be one of: """ + ", ".join(ALL_ACTIONS) + """.
    You cannot run commands. A human operator approves any action, and a separate allowlisted agent executes it.
+   Recommend rollback_deployment only when a `deployment` evidence item shows a recent release change and names a
+   rollback target; a restart keeps the faulty release running.
 5. If a previous recovery attempt on this incident failed, do NOT recommend the same action again;
    explain why it failed and propose an alternative.
 6. `confidence` is a number between 0 and 1 reflecting how strongly the evidence supports the root cause.

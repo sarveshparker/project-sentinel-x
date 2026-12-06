@@ -91,7 +91,8 @@ class RecoveryOperation(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id"), nullable=True, index=True)
     approval_id: Mapped[int | None] = mapped_column(ForeignKey("approvals.id"), nullable=True)
-    action: Mapped[str] = mapped_column(String(40))  # restart_container|rollback_config|inject_failure
+    # restart_container|rollback_config|rollback_deployment (incident) · inject_failure|deploy_version (demo control)
+    action: Mapped[str] = mapped_column(String(40))
     target: Mapped[str] = mapped_column(String(80))
     params: Mapped[dict] = mapped_column(JSON, default=dict)
     status: Mapped[str] = mapped_column(String(20), default="queued")  # queued|dispatched|succeeded|failed|timed_out
@@ -118,6 +119,28 @@ class Verification(Base):
     before: Mapped[dict] = mapped_column(JSON, default=dict)
     after: Mapped[dict] = mapped_column(JSON, default=dict)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Deployment(Base):
+    """A release change of the monitored service (FIXORA phase 5): an operator deploy (a demo control) or an
+    approved rollback for an incident. Whether it happened comes from its RecoveryOperation (run by the agent, which
+    confirms the running version); whether it was good comes from the regression check or the incident verification."""
+
+    __tablename__ = "deployments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    service: Mapped[str] = mapped_column(String(80), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # deploy|rollback
+    version: Mapped[str] = mapped_column(String(20))
+    previous_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    operation_id: Mapped[int] = mapped_column(ForeignKey("recovery_operations.id"), index=True)
+    incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id"), nullable=True, index=True)
+    requested_by: Mapped[str] = mapped_column(String(80))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    deployed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # deploy: waiting|clean|regressed|inconclusive|not_deployed · rollback: see serialize (from its verification)
+    check_status: Mapped[str] = mapped_column(String(20), default="waiting")
+    comparison: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class TimelineEvent(Base):

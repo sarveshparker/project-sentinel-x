@@ -9,6 +9,7 @@ from typing import Any
 from app.ai import fallback, gemini
 from app.ai.evidence import build_bundle
 from app.ai.guardrails import evaluate
+from app.ai.schema import EXECUTABLE_ACTIONS
 from app.database import unit_of_work
 from app.database.models import Diagnosis, Evidence, Incident
 from app.incidents.service import get_thresholds, timeline
@@ -115,6 +116,6 @@ def investigate(incident_id: int, trigger: str) -> None:
             f"(confidence {evaluation['adjusted_confidence']:.0%}, {evaluation['verdict']})",
             engine=engine, fallback_reason=fallback_reason, action=checked.recommended_action,
         )
-        if checked.recommended_action in ("restart_container", "rollback_config"):
+        if checked.recommended_action in EXECUTABLE_ACTIONS:
             timeline(db, incident_id, "approval_requested", "system",
                      f"Human approval required to execute {checked.recommended_action}")

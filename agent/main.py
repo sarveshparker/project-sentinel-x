@@ -8,7 +8,8 @@ Sentinel Recovery Agent — runs on the presenter's laptop, next to the demo env
       - Prometheus queries (when Prometheus is running)
   * PUSHES telemetry to the Sentinel control plane every 2 s (outbound HTTPS only)
   * PULLS approved jobs and executes them — but only if they pass the LOCAL allowlist:
-      restart_container | rollback_config | inject_failure   on the fixed container sentinel-demo-app
+      restart_container | rollback_config | inject_failure | deploy_version | rollback_deployment
+    on the fixed container sentinel-demo-app (deploys only to the two releases built into the demo app: v1, v2)
   * Never opens a listening port. Never runs shell commands. Never accepts a container name from the network.
 
 Run from the repo root:   python agent/main.py
@@ -41,6 +42,9 @@ CHAOS_TOKEN = os.getenv("CHAOS_TOKEN", "")
 EXECUTOR = os.getenv("EXECUTOR", "auto")  # auto | docker | process
 DEMO_APP_URL = os.getenv("DEMO_APP_URL", "http://127.0.0.1:8001").rstrip("/")
 PROMETHEUS_URL = os.getenv("PROMETHEUS_URL", "").rstrip("/")
+# Process executor only: where the demo app keeps its runtime config and staged release (a second local stack needs
+# its own). Local environment only; nothing from the network can change it.
+DEMO_DATA_DIR = os.getenv("DEMO_DATA_DIR", str(ROOT / "demo-app" / "data"))
 # SEC-002: a fixed default, not the machine's hostname (agent ids are shown in the dashboard and audit log).
 AGENT_ID = os.getenv("AGENT_ID", "demo-agent")[:80]
 SERVICE = "shopfront-api"
@@ -50,7 +54,9 @@ MEMORY_BUDGET_MB = 512
 
 # ---- hard safety limits (deliberately NOT configurable from the network or env)
 DEMO_CONTAINER = "sentinel-demo-app"
-ALLOWED_ACTIONS = frozenset({"restart_container", "rollback_config", "inject_failure"})
+ALLOWED_ACTIONS = frozenset({"restart_container", "rollback_config", "inject_failure", "deploy_version",
+                             "rollback_deployment"})
+ALLOWED_VERSIONS = frozenset({"v1", "v2"})  # the releases built into demo-app/main.py; nothing else can be deployed
 ALLOWED_SCENARIOS = frozenset({"cpu_hog", "memory_leak", "latency_spike", "error_storm", "crash", "bad_config"})
 MAX_JOB_SECONDS = 40
 
@@ -195,7 +201,7 @@ class ProcessExecutor:
 
     def _start(self) -> None:
         env = {**os.environ, "CHAOS_TOKEN": CHAOS_TOKEN, "SERVICE_NAME": SERVICE,
-               "DATA_DIR": str(ROOT / "demo-app" / "data"), "MEMORY_BUDGET_MB": str(MEMORY_BUDGET_MB),
+               "DATA_DIR": DEMO_DATA_DIR, "MEMORY_BUDGET_MB": str(MEMORY_BUDGET_MB),
                "PYTHONUNBUFFERED": "1"}
         port = DEMO_APP_URL.rsplit(":", 1)[-1]
         self.proc = subprocess.Popen(
@@ -279,6 +285,7 @@ class Probes:
     def __init__(self) -> None:
         self.http = httpx.Client(timeout=3.0)
         self.results: deque = deque(maxlen=2000)  # (ts, latency_ms, ok)
+        self.version: str | None = None  # release reported by the app's own /health (None when unreachable)
         self.stop = threading.Event()
         self.pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="traffic")
         threading.Thread(target=self._traffic, daemon=True, name="traffic").start()
@@ -318,10 +325,13 @@ class Probes:
             r = self.http.get(DEMO_APP_URL + "/health", timeout=2.5)
             ms = (time.perf_counter() - t0) * 1000
             body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            v = body.get("version")
+            self.version = v if v in ALLOWED_VERSIONS else None
             if r.status_code == 200:
                 return "healthy", [], ms
             return "degraded", body.get("problems") or [f"HTTP {r.status_code}"], ms
         except httpx.HTTPError as exc:
+            self.version = None
             return "down", [f"health endpoint unreachable ({type(exc).__name__})"], None
 
 
@@ -370,6 +380,9 @@ class JobRunner:
             return f"target '{job.get('target')}' refused: only {DEMO_CONTAINER} may be managed"
         if job["action"] == "inject_failure" and job.get("params", {}).get("scenario") not in ALLOWED_SCENARIOS:
             return "unknown failure scenario refused"
+        if job["action"] in ("deploy_version", "rollback_deployment") and \
+                (job.get("params") or {}).get("version") not in ALLOWED_VERSIONS:
+            return f"version refused: only {', '.join(sorted(ALLOWED_VERSIONS))} can be deployed"
         return None
 
     def _wait_ready(self, seconds: float = 20) -> bool:
@@ -389,6 +402,8 @@ class JobRunner:
                            headers={"X-Chaos-Token": CHAOS_TOKEN}, timeout=5)
             r.raise_for_status()
             return "succeeded", f"injected {job['params']['scenario']}", None
+        if action in ("deploy_version", "rollback_deployment"):
+            return self._deploy(job["params"]["version"], "rolled back to" if action == "rollback_deployment" else "deployed")
         notes = []
         if action == "rollback_config":
             r = httpx.post(DEMO_APP_URL + "/admin/rollback", headers={"X-Chaos-Token": CHAOS_TOKEN}, timeout=5)
@@ -398,6 +413,23 @@ class JobRunner:
         ready = self._wait_ready()
         notes.append("service answering health checks" if ready else "service NOT answering after 20s")
         return ("succeeded" if ready else "failed"), "; ".join(notes), None if ready else "service did not come back"
+
+    def _deploy(self, version: str, verb: str) -> tuple[str, str | None, str | None]:
+        """Stage the release, restart, then confirm from the app itself which release is running. Never assumes."""
+        r = httpx.post(DEMO_APP_URL + "/admin/release", json={"version": version},
+                       headers={"X-Chaos-Token": CHAOS_TOKEN}, timeout=5)
+        r.raise_for_status()
+        notes = [f"release {version} staged (was running {r.json().get('running')})", self.ex.restart()]
+        if not self._wait_ready():
+            return "failed", "; ".join(notes), "service did not come back after the restart"
+        try:
+            running = httpx.get(DEMO_APP_URL + "/version", timeout=3).json().get("version")
+        except (httpx.HTTPError, ValueError) as exc:
+            return "failed", "; ".join(notes), f"could not read the running version ({type(exc).__name__})"
+        if running != version:
+            return "failed", "; ".join(notes), f"app reports {running}, expected {version}"
+        notes.append(f"{verb} {version}: the app reports version {running}")
+        return "succeeded", "; ".join(notes), None
 
     def run(self, job: dict, report) -> None:
         with self.busy:
@@ -470,6 +502,7 @@ def main() -> None:
         sample = {
             "service": SERVICE, **res, **traffic, "health": health, "health_detail": detail,
             "health_latency_ms": round(hms, 1) if hms else None, "prometheus": prom,
+            "version": probes.version if health != "down" else None,
             "sources": {"resources": f"{ex.name} stats" if ex.name == "docker" else ex.mem_source,
                         "traffic": "synthetic probes", "prometheus": prom_status},
             "logs": pending_logs,

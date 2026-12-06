@@ -54,6 +54,7 @@ def diagnose(bundle: EvidenceBundle) -> Diagnosis:
 
     down = f.get("health") == "down" or (f.get("container_status") not in (None, "running"))
     config_hint = "config" in logs and "invalid" in logs
+    dep = f.get("deployment") or {}
 
     if down:
         exited = f.get("container_status") not in (None, "running")
@@ -70,6 +71,33 @@ def diagnose(bundle: EvidenceBundle) -> Diagnosis:
             "Crash cause inside the code path is not determined; investigate the logged exception after recovery."
             if exited else "The process is running but unresponsive; the reason it stopped answering is not determined.",
         )
+
+    # A recorded release change shortly before the anomaly, with a known previous release, and no sign of a resource
+    # or configuration fault: the new release is the prime suspect. A deploy whose check came back clean is not.
+    if dep.get("rollback_target") and dep.get("check_status") != "clean" and not config_hint \
+            and metrics & {"deployment", "error_rate", "latency_p95_ms", "health"} \
+            and not metrics & {"cpu_percent", "memory_percent"}:
+        v, prev, target = dep["version"], dep["previous_version"], dep["rollback_target"]
+        in_logs = has(f"release {v}")
+        regressed = dep.get("check_status") == "regressed"
+        d = make(
+            f"{svc} degraded {dep['seconds_before_detection']}s after release {v} was deployed.",
+            f"Release {v} (deployment #{dep['id']}) introduced a regression"
+            + (": requests fail in code that only runs in this release (see the cited log lines)" if in_logs else "")
+            + (f"; the before/after comparison shows it is worse than {prev}." if regressed else
+               f"; the anomaly began {dep['seconds_before_detection']}s after the deploy."),
+            "deployment_regression",
+            _refs(bundle, "deployment") + _refs(bundle, "metric", metric="error_rate")
+            + _refs(bundle, "metric", metric="latency_p95_ms") + _refs(bundle, "log", contains=(f"release {v}",)),
+            "high", 0.85 if (in_logs and regressed) else 0.75 if (in_logs or regressed) else 0.6,
+            "rollback_deployment",
+            f"Roll back to {target}, the release that ran before this deployment. A restart alone would keep the "
+            f"faulty release {v} running.",
+            "medium", ["restart_container", "manual_investigation"],
+            "" if in_logs else "No log line names the new release; the link rests on timing and the metrics.",
+        )
+        return d.model_copy(update={"verification_criteria": [
+            f"The app reports release {target}", *verify]})
 
     if config_hint and ("restart_container" in failed_actions or "error_rate" in metrics or "health" in metrics):
         payments = has("payments_provider_url", "payments provider")

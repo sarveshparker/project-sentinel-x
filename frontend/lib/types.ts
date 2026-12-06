@@ -14,7 +14,12 @@ export type IncidentStatus =
   | "recovery_failed"
   | "rejected"
   | "auto_resolved";
-export type Action = "restart_container" | "rollback_config" | "monitor_only" | "manual_investigation";
+export type Action =
+  | "restart_container"
+  | "rollback_config"
+  | "rollback_deployment"
+  | "monitor_only"
+  | "manual_investigation";
 export type Scenario = "cpu_hog" | "memory_leak" | "latency_spike" | "error_storm" | "crash" | "bad_config";
 
 export interface Sample {
@@ -386,4 +391,66 @@ export interface CopilotStatus {
   daily_budget: { used: number; limit: number };
   read_only: boolean;
   suggestions: string[];
+}
+
+// ---------------------------------------------------------------- deployments (FIXORA phase 5)
+export type DeployCheckStatus =
+  | "waiting"
+  | "clean"
+  | "regressed"
+  | "inconclusive"
+  | "not_deployed"
+  | "verifying"
+  | "verified"
+  | "verification_failed";
+
+export interface DeployWindowStats {
+  samples: number;
+  error_rate: number | null;
+  latency_p95_ms: number | null;
+  availability: number | null;
+}
+
+export interface DeployRule {
+  metric: "error_rate" | "latency_p95_ms" | "availability";
+  rule: string;
+  before?: number;
+  after?: number;
+  regressed?: boolean;
+}
+
+export interface Deployment {
+  id: number;
+  service: string;
+  kind: "deploy" | "rollback";
+  version: string;
+  previous_version: string | null;
+  requested_by: string;
+  note: string | null;
+  created_at: string;
+  deployed_at: string | null;
+  operation: { id: number; action: string; status: Operation["status"]; output: string | null; error: string | null };
+  check_status: DeployCheckStatus;
+  comparison: {
+    before: DeployWindowStats;
+    after: DeployWindowStats;
+    rules: DeployRule[];
+    checked_at: string;
+    windows: { before: string; after: string };
+  } | null;
+  incident: { id: number; code: string; status: string } | null;
+}
+
+export interface DeploymentsOverview {
+  service: string;
+  running_version: string | null;
+  deployable: string[];
+  last_known_good: { version: string; deployment_id: number; evidence: "clean" | "verified" } | null;
+  rollback_target: string | null;
+  rollback_unavailable_reason: string | null;
+  in_flight: { id: number; action: string; status: string } | null;
+  active_incident: { id: number; code: string; status: string } | null;
+  agent_online: boolean;
+  check: { before_window_s: number; settle_s: number; after_window_s: number; min_samples: number; rules: DeployRule[] };
+  deployments: Deployment[];
 }
