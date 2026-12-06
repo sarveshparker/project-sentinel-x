@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -155,6 +155,19 @@ class IncidentMetricArchive(Base):
     bucket_s: Mapped[int] = mapped_column(Integer)
     samples: Mapped[int] = mapped_column(Integer)  # raw samples that went into the points
     points: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class MetricRollup(Base):
+    """One completed minute of a service's samples (FIXORA phase 8): min/avg/max/p95 per metric, kept 7 days so trends
+    can look further back than raw-sample retention. Minutes without samples have no row; nothing is interpolated."""
+
+    __tablename__ = "metric_rollups"
+    __table_args__ = (UniqueConstraint("service", "minute", name="uq_rollup_service_minute"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    service: Mapped[str] = mapped_column(String(80), index=True)
+    minute: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)  # start of the minute (UTC)
+    samples: Mapped[int] = mapped_column(Integer)
+    data: Mapped[dict] = mapped_column(JSON)  # {metric: {"min", "avg", "max", "p95"}}
 
 
 class TimelineEvent(Base):

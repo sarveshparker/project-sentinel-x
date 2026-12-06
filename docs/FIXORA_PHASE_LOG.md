@@ -354,3 +354,87 @@ sample count, points). Created by `create_all`; no existing table or row is chan
 - The `/copilot` page logged a hydration warning in dev during an earlier load; to look at in Phase 11 (Regression).
 
 **Next**: Phase 8, Predict.
+
+## Phase 8: Predict (early warning from recorded trends)
+
+**What it does**: `/predict` looks at the recorded CPU, memory, p95 latency and error-rate history of each service and
+says whether a metric is trending towards its threshold. It keeps three things visibly apart:
+- **Confirmed incidents**: opened by Sentinel and still active. These are happening.
+- **Detected anomalies**: samples already over a threshold (or failing health checks) in the last 5 minutes.
+- **Predicted risks**: a statistically significant rising trend. Not an incident, and it may not happen.
+
+Each service gets a risk score out of 100 with the reason for every point, one trend chart per metric (observed
+average, fitted line, projection only when defensible, threshold), its incident history for 7 days, and the early
+warnings recorded in the last 24 h. Windows: 15 min, 1 h, 6 h, 24 h. The page says plainly that no accuracy figure is
+shown because it has not been measured. The Copilot can answer "is anything trending towards a problem?" with a new
+read-only tool.
+
+**Method** (`backend/app/predict/service.py`, model `trend-ols-v1`, deterministic, no AI)
+- Ordinary least squares on bucket averages: 15 s buckets of raw samples for 15 min; 1, 3 and 12 min buckets of
+  per-minute roll-ups for 1 h, 6 h and 24 h.
+- A trend counts only if |slope| ≥ 2 standard errors and the line moves a minimum amount (CPU/memory 5 points, latency
+  50 ms, error rate 2 points). A rise must continue in the most recent half of the window, otherwise it is shown as
+  "changed direction". After a restart (uptime went down) only data since the restart is fitted.
+- Time to threshold only when the trend is rising, R² ≥ 0.6, there are ≥ 10 points, and the crossing falls within the
+  time span actually observed (no extrapolation beyond what was seen). It is a range: slope ± 2 standard errors,
+  widened to include the estimate from the recent half.
+- Risk score: projected crossing (max 45), distance to threshold (max 20), recent threshold breaches (max 15),
+  incidents on the service in 7 days (max 20). Levels: High ≥ 60, Elevated ≥ 35, Low ≥ 15, Minimal.
+- Early warning: when a defensible estimate says a threshold is under an hour away, a timeline event
+  `early_warning` is written ("Predicted risk … (not an incident) … A trend estimate, not a certainty"). At most one per
+  service and metric every 30 min. It never opens an incident and never triggers recovery.
+
+**Files created**
+- `backend/app/predict/__init__.py`, `stats.py` (least squares, percentile), `rollups.py` (per-minute roll-ups),
+  `service.py` (trends, risk, early warnings)
+- `backend/tests/test_predict.py` (17 tests)
+- `frontend/app/predict/layout.tsx`, `page.tsx`, `frontend/components/TrendChart.tsx`
+
+**Files modified**
+- `backend/app/database/models.py`: new table `MetricRollup`
+- `backend/app/monitoring/ingest.py`: roll-ups written in the existing once-a-minute prune step, before old samples
+  are deleted; early-warning check in its own transaction so a failure there cannot affect monitoring
+- `backend/app/api/fixora.py`: `GET /api/predictions`
+- `backend/app/copilot/tools.py`, `deterministic.py`, `claude.py`, `service.py`: read-only `get_predicted_risks` tool,
+  routing, answer text, prompt rule, suggestion
+- Demo scenario `gradual_leak` (slow memory drift, stops at 85% of the budget) so predictions can be shown:
+  `demo-app/main.py`, `agent/main.py` (allowlist), `backend/app/schemas.py`, `frontend/lib/types.ts`,
+  `frontend/lib/format.ts`, `frontend/app/lab/page.tsx`
+- `frontend/lib/types.ts`, `lib/api.ts`, `lib/nav.ts`, `components/Shell.tsx`, `docs/API.md`,
+  `backend/tests/test_copilot.py`
+
+**APIs added**: `GET /api/predictions?window=15|60|360|1440` (public, read-only; any other window → 422).
+
+**Database changes**: one new table, `metric_rollups` (service, minute, sample count, min/avg/max/p95 per metric and
+uptime; unique per service and minute; kept 7 days). Created by `create_all`; no existing table or row is changed.
+Raw samples are still deleted after 120 min as before.
+
+**Tests**
+- Backend: 159 passed, 1 skipped (Phase 7 ended at 142; +17).
+- Frontend: ESLint clean, TypeScript clean, production build succeeds (`/predict` prerendered).
+- Page checked at 1440 px and 375 px (no horizontal overflow).
+- Your local stack: all metrics stable; shopfront-api scores Low only because of its incident history.
+- Isolated local stack (own database, throwaway keys, deleted afterwards), `gradual_leak` injected after a 2 min
+  baseline: "rising" after 1.5 min (no estimate yet, span too short); first estimate 8.5 min after injection, about
+  9 min to 75%; early warning written 30 s later; risk rose from Elevated to High; at 19 min memory crossed 75%, it
+  became a detected anomaly and Sentinel opened INC-0001 (memory pressure), which was approved, restarted and
+  verified as recovered.
+- The run found two real problems, both fixed and covered by tests:
+  1. The first estimate's range (9.0–9.8 min) did not contain what happened (crossing about 8.5 min later). The flat
+     baseline pulled the slope down and neighbouring samples made the standard error too small. The range now also
+     includes the recent-half estimate (test fails without the fix).
+  2. Right after the restart, memory at 9% was reported as "Rising +2.3%/min" because the fit mixed pre- and
+     post-restart data. Now only post-restart data is fitted and a rise must continue in the recent half.
+  One run is not an accuracy measure, and none is claimed.
+
+**Known limitations**
+- A straight line assumes the recent pattern continues; restarts, traffic changes and fixes break it.
+- Neighbouring samples are correlated, so the significance test is optimistic. It is a filter, not a proof.
+- Thresholds, minimum changes and score weights are fixed values, not learned.
+- Restart detection in the 1 h+ windows only works for roll-ups written after this change (older ones have no uptime).
+- Only one monitored service in the demo, so recurrence and cross-service patterns are thin.
+- On Render's free SQLite disk, roll-ups (like everything else) are lost on redeploy until Postgres is added
+  (Phase 12).
+- A running agent must be restarted to accept `gradual_leak` (done on your local stack).
+
+**Next**: Phase 9, Knowledge.

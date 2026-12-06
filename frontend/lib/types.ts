@@ -20,7 +20,7 @@ export type Action =
   | "rollback_deployment"
   | "monitor_only"
   | "manual_investigation";
-export type Scenario = "cpu_hog" | "memory_leak" | "latency_spike" | "error_storm" | "crash" | "bad_config";
+export type Scenario = "cpu_hog" | "memory_leak" | "gradual_leak" | "latency_spike" | "error_storm" | "crash" | "bad_config";
 
 export interface Sample {
   service: string;
@@ -556,4 +556,68 @@ export interface Replay {
     next_incident: { id: number; code: string; title: string; status: string } | null;
   };
   events: ReplayEvent[];
+}
+
+// ---------------------------------------------------------------- predict (FIXORA phase 8)
+export type TrendState = "insufficient_data" | "above_threshold" | "rising" | "mixed" | "falling" | "stable";
+export type RiskLevel = "high" | "elevated" | "low" | "minimal";
+
+export interface TrendEta {
+  minutes: number;
+  low_minutes: number;
+  high_minutes: number | null;
+  at: string;
+  threshold_text: string;
+}
+
+export interface TrendMetric {
+  metric: "cpu_percent" | "memory_percent" | "latency_p95_ms" | "error_rate";
+  label: string;
+  unit: string;
+  threshold: number;
+  threshold_text: string;
+  points: { ts: string; avg: number; max: number; samples: number }[];
+  last: number | null;
+  last_text: string;
+  /** Latest restart in the window (uptime went down): only data after it is fitted. */
+  restart_at: string | null;
+  fit: { n: number; slope_per_min: number; r2: number; t: number | null; change: number; span_min: number; slope_text: string } | null;
+  state: TrendState;
+  eta: TrendEta | null;
+  eta_note: string;
+  line: { ts: string; value: number }[];
+  projection: { ts: string; value: number }[];
+  summary: string;
+}
+
+export interface ServiceRisk {
+  service: string;
+  source: "samples" | "rollups";
+  samples: number;
+  restart_at: string | null;
+  metrics: TrendMetric[];
+  risk: { score: number; level: RiskLevel; level_label: string; factors: { key: string; label: string; max: number; points: number; reason: string }[] };
+  recurrence: {
+    days: number;
+    count: number;
+    categories: Record<string, number>;
+    repeated: { category: string; count: number }[];
+    median_gap_hours: number | null;
+    incidents: { id: number; code: string; title: string; status: string; category: string | null; detected_at: string }[];
+  };
+  active_incident: { id: number; code: string; status: string } | null;
+}
+
+export interface Predictions {
+  computed_at: string;
+  window_min: number;
+  windows: number[];
+  method: { model: string; fit: string; significance: string; time_to_threshold: string; caveats: string[]; disclaimer: string };
+  risk_factors: { key: string; label: string; max: number; rule: string }[];
+  levels: { level: RiskLevel; label: string; min_score: number }[];
+  confirmed_incidents: { id: number; code: string; title: string; service: string; severity: string; status: string; detected_at: string }[];
+  anomalies: { service: string; metric: string; ts: string; value: number | string; threshold: number | string; message: string; incident: { id: number; code: string } | null }[];
+  predicted_risks: { service: string; metric: string; label: string; eta: TrendEta | null; summary: string }[];
+  services: ServiceRisk[];
+  early_warnings: TimelineEvent[];
 }

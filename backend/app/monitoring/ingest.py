@@ -5,6 +5,7 @@ agent push → persist sample → anomaly detection → open/correlate incident 
 """
 from __future__ import annotations
 
+import logging
 import time
 from collections import defaultdict
 from datetime import timedelta
@@ -21,6 +22,7 @@ from app.monitoring.store import live, self_metrics
 from app.recovery.service import verification_step
 from app.schemas import TelemetryPush
 
+log = logging.getLogger("sentinel.monitoring")
 _clean_streak: dict[str, int] = defaultdict(int)
 _last_prune = 0.0
 
@@ -96,6 +98,7 @@ def prune_auth_denials(db) -> None:
 def supervisor_tick() -> list[int]:
     """Periodic housekeeping (every 2 s): self-metrics, agent liveness, timeouts, retention."""
     global _last_prune
+    pruned = False
     from app.recovery.service import supervise
 
     from app.deployments.service import check_regressions
@@ -114,11 +117,22 @@ def supervisor_tick() -> list[int]:
         regressions = check_regressions(db)
         if time.time() - _last_prune > 60:
             _last_prune = time.time()
+            pruned = True
+            from app.predict.rollups import roll_up
             from app.replay.service import archive_due
             archive_due(db)  # copy incident metric windows before retention deletes them (phase 7 replay)
+            roll_up(db)  # per-minute summaries kept 7 days (phase 8 predict); same transaction as the delete below
             db.execute(delete(MetricSample).where(
                 MetricSample.ts < now() - timedelta(minutes=settings.sample_retention_minutes)))
             prune_auth_denials(db)
+    if pruned:
+        # Early-warning alerts get their own transaction, so a failure here can never undo the housekeeping above.
+        try:
+            from app.predict.service import warn_due
+            with unit_of_work() as db:
+                warn_due(db)
+        except Exception:
+            log.exception("early-warning check failed")
     for iid, trigger in regressions:  # bad deploy detected: diagnose now (as on detection), not as a re-investigation
         start_investigation(iid, trigger)
     return reinvestigate

@@ -225,6 +225,24 @@ def priority(db: Session, args: dict) -> list[Found]:
     })]
 
 
+def predicted_risks(db: Session, args: dict) -> list[Found]:
+    from app.predict.service import predictions
+
+    window = args.get("window", 15)
+    if window not in (15, 60) or isinstance(window, bool):
+        raise ToolInputError("window must be 15 or 60")
+    p = predictions(db, window)
+    return [Found("predictions", f"Predicted risks (last {window} min)", "/predict", {
+        "window_min": window, "disclaimer": p["method"]["disclaimer"],
+        "confirmed_incidents": [f"{i['code']} {i['title']} ({i['status']})" for i in p["confirmed_incidents"]],
+        "detected_anomalies": [f"{a['service']}: {a['message']}" for a in p["anomalies"]],
+        "services": [{"service": s["service"], "risk_score": s["risk"]["score"], "risk_level": s["risk"]["level_label"],
+                      "factors": [f"{f['label']} {f['points']}/{f['max']}: {f['reason']}" for f in s["risk"]["factors"]],
+                      "metrics": [{"label": m["label"], "state": m["state"], "summary": m["summary"]}
+                                  for m in s["metrics"]]} for s in p["services"]],
+    })]
+
+
 TOOLS: dict[str, Tool] = {t.name: t for t in (
     Tool("get_system_status", "Current overall health, the monitored service's latest metrics and status, agent "
          "connection, incident counts and detection thresholds.", {}, system_status),
@@ -252,6 +270,11 @@ TOOLS: dict[str, Tool] = {t.name: t for t in (
          "computed by the backend; explain them, never change them.", {
         "scope": {"type": "string", "enum": ["active", "all"], "description": "Active incidents or recent ones."}},
          priority, ["scope"]),
+    Tool("get_predicted_risks", "Trend-based predicted risks, kept apart from confirmed incidents and detected anomalies: "
+         "per service a risk score with its factors, and per metric whether it is rising, falling or stable, with a "
+         "time-to-threshold estimate only when statistically defensible. Estimates, never certainties.", {
+        "window": {"type": "integer", "enum": [15, 60], "description": "Look-back window in minutes."}},
+         predicted_risks, ["window"]),
 )}
 
 

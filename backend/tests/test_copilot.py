@@ -15,7 +15,8 @@ from app.database.models import Approval, Incident, RecoveryOperation
 from tests.conftest import push, sample
 
 READ_ONLY_TOOLS = {"get_system_status", "list_incidents", "get_incident", "get_recent_logs", "get_metric_history",
-                   "list_recovery_operations", "get_impact_analysis", "get_component", "get_incident_priority"}
+                   "list_recovery_operations", "get_impact_analysis", "get_component", "get_incident_priority",
+                   "get_predicted_risks"}
 
 
 def resp(stop_reason, *content, model="claude-opus-5-5"):

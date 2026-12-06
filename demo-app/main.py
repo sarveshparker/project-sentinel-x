@@ -386,7 +386,7 @@ def metrics():
 
 
 # ---------------------------------------------------------------- controlled failure injection
-SCENARIOS = ("cpu_hog", "memory_leak", "latency_spike", "error_storm", "crash", "bad_config")
+SCENARIOS = ("cpu_hog", "memory_leak", "gradual_leak", "latency_spike", "error_storm", "crash", "bad_config")
 
 
 class FaultRequest(BaseModel):
@@ -423,6 +423,18 @@ def _leak_cache() -> None:
     log.warning("cache: session cache at %.0f MB — approaching memory budget %d MB", cache_mb(), MEMORY_BUDGET_MB)
 
 
+def _slow_leak() -> None:
+    """gradual_leak: about 2 MiB every 6 s (~20 MiB/min, ~4 % of the budget per minute), so memory drifts upwards for
+    about a quarter of an hour before it crosses the alert threshold. Used to demonstrate trend-based early warning."""
+    while cache_mb() < MEMORY_BUDGET_MB * 0.85:
+        state.cache.append(bytearray(os.urandom(2 * 1024 * 1024)))  # random bytes: not shrunk by memory compression
+        CACHE_BYTES.set(cache_mb() * 1024 * 1024)
+        if len(state.cache) % 10 == 0:
+            log.info("cache: session cache at %.0f MB and growing slowly (entries never expire)", cache_mb())
+        time.sleep(6)
+    log.warning("cache: session cache at %.0f MB — approaching memory budget %d MB", cache_mb(), MEMORY_BUDGET_MB)
+
+
 @app.post("/admin/faults")
 def inject_fault(req: FaultRequest, x_chaos_token: str | None = Header(default=None)):
     require_chaos_token(x_chaos_token)
@@ -438,6 +450,9 @@ def inject_fault(req: FaultRequest, x_chaos_token: str | None = Header(default=N
     elif s == "memory_leak":
         log.info("cache: enabling per-session response cache (eviction policy: none)")
         threading.Thread(target=_leak_cache, daemon=True, name="cache-filler").start()
+    elif s == "gradual_leak":
+        log.info("cache: session entries no longer expire (TTL setting ignored after config change)")
+        threading.Thread(target=_slow_leak, daemon=True, name="cache-slow-filler").start()
     elif s == "latency_spike":
         log.info("db: reconciliation job opened 10 long-lived transactions (connections not returned to pool)")
         state.db_pool_stuck = True

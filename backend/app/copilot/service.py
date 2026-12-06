@@ -36,6 +36,7 @@ SUGGESTIONS = [
     "Which incident should we handle first, and why?",
     "Why did the latest incident happen?",
     "What breaks if the payments provider goes down?",
+    "Is any service trending towards a problem?",
     "Show recent errors in the logs",
     "Which recovery actions ran recently, and did they work?",
 ]

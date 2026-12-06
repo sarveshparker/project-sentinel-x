@@ -57,7 +57,7 @@ DEMO_CONTAINER = "sentinel-demo-app"
 ALLOWED_ACTIONS = frozenset({"restart_container", "rollback_config", "inject_failure", "deploy_version",
                              "rollback_deployment"})
 ALLOWED_VERSIONS = frozenset({"v1", "v2"})  # the releases built into demo-app/main.py; nothing else can be deployed
-ALLOWED_SCENARIOS = frozenset({"cpu_hog", "memory_leak", "latency_spike", "error_storm", "crash", "bad_config"})
+ALLOWED_SCENARIOS = frozenset({"cpu_hog", "memory_leak", "gradual_leak", "latency_spike", "error_storm", "crash", "bad_config"})
 MAX_JOB_SECONDS = 40
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s agent: %(message)s")

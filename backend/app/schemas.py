@@ -60,7 +60,7 @@ class JobResult(BaseModel):
 
 
 # ---------------------------------------------------------------- operator → backend
-Scenario = Literal["cpu_hog", "memory_leak", "latency_spike", "error_storm", "crash", "bad_config"]
+Scenario = Literal["cpu_hog", "memory_leak", "gradual_leak", "latency_spike", "error_storm", "crash", "bad_config"]
 
 
 class InjectFailureRequest(BaseModel):

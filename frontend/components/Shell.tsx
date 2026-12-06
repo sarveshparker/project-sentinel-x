@@ -18,6 +18,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  TrendingUp,
   Wrench,
 } from "lucide-react";
 import Link from "next/link";
@@ -41,6 +42,7 @@ const ICON: Record<(typeof NAV)[number]["href"], LucideIcon> = {
   "/impact": Network,
   "/copilot": MessagesSquare,
   "/rollback": RotateCcw,
+  "/predict": TrendingUp,
   "/priority": ListOrdered,
   "/replay": ListVideo,
   "/settings": Settings,

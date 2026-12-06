@@ -19,7 +19,7 @@ Errors are JSON: `{"detail": "<message>"}`.
 | GET | `/api/incidents?status=all\|active\|resolved&limit=50` | public | Incident summaries, newest first |
 | GET | `/api/incidents/{id}` | public | Full incident: `diagnosis`, `diagnoses[]`, `evidence[]`, `approvals[]`, `operations[]`, `verifications[]` |
 | GET | `/api/incidents/{id}/timeline` | public | Ordered timeline events `{ts, kind, actor, message, data}` |
-| POST | `/api/demo/inject-failure` | operator | Body `{"scenario": "cpu_hog"\|"memory_leak"\|"error_storm"\|"crash"\|"bad_config"}` → `202 {operation_id}`. Queued for the local agent |
+| POST | `/api/demo/inject-failure` | operator | Body `{"scenario": "cpu_hog"\|"memory_leak"\|"gradual_leak"\|"latency_spike"\|"error_storm"\|"crash"\|"bad_config"}` (`gradual_leak`: memory grows ~4 % of the budget per minute, for demonstrating early warning) → `202 {operation_id}`. Queued for the local agent |
 | POST | `/api/incidents/{id}/investigate` | operator | Re-runs the AI investigation → `202`. `409` if one is already running, recovery is in progress, or the incident is already `recovered`/`auto_resolved`. A new diagnosis invalidates earlier unused approvals |
 | POST | `/api/incidents/{id}/approve` | operator | Body `{"action": "restart_container", "operator": "Name", "comment": "…"}` → `{approval_id, expires_at}`. `400` if not allowlisted or not proposed. `409` if the incident is not awaiting approval |
 | POST | `/api/incidents/{id}/recover` | operator | Body `{"approval_id": 1}` (optional) → `202 {operation}`. `403` without a valid unused approval, or if the approval was given for an older diagnosis. `409` if already in progress |
@@ -50,6 +50,7 @@ Errors are JSON: `{"detail": "<message>"}`.
 | GET | `/api/impact/{node_id}` | public | One component: upstream, downstream, blast radius if it failed (a what-if, even when healthy) and the evidence for its connections. `404` for an unknown id |
 | GET | `/api/deployments?limit=20` | public | Running release (as the app reports it, `null` when unknown), `last_known_good`, `rollback_target` (or `rollback_unavailable_reason`), the operation in flight, the active incident, the regression-check rules, and deployment history with each before/after `comparison` |
 | GET | `/api/priority?scope=active\|all&limit=20` | public | Incidents ranked by a reproducible score (0–100, classes P1–P4). Each row has `score`, `class`, `factors` (points, max, reason), `reasons`, `facts` (the inputs, so the score can be recomputed), `affected_services`, `investigation_order` (likely origins before symptoms, active incidents only) and `recommended_response`. The weights and class thresholds are returned with the result |
+| GET | `/api/predictions?window=15\|60\|360\|1440` | public | Kept apart: `confirmed_incidents` (active), `anomalies` (samples over a threshold or failing health checks in the last 5 min) and `predicted_risks` (significant rising trends). Per service: `risk` (score 0–100, level, factors with reasons), per metric `state` (`rising`/`falling`/`stable`/`above_threshold`/`insufficient_data`), the least-squares `fit` (slope per min, R², n, t), `eta` (time to threshold with a range, only when defensible, else `eta_note` says why), chart `points`, `line` and `projection`; `recurrence` (incidents in 7 days); recent `early_warnings`; the `method` and its caveats. 15 min reads raw samples, longer windows the per-minute roll-ups. Read-only; `422` for other windows |
 | GET | `/api/incidents/{id}/replay` | public | The incident reconstructed from records only: 11 `stages` (normal state, metric changes, detection, created, investigation, root cause, recommendation, approval, execution, verification, final), each `recorded`, `not_reached`, `not_applicable` or `unavailable` with its real timestamp and summary; `durations`; `metrics` (worst value per bucket, 5 min before detection to 1 min after close, with its `source`); `before_after` (from the verification); `relationships` (demo controls up to 3 min before detection, deployments, previous/next incident on the service); merged `events`. `404` unknown id |
 | GET | `/api/incidents/{id}/replay/audit` | operator | Audit rows that reference this incident or its operations (approve, recover, dispatch, execute…). Rows whose actor is an IP address are never included |
 | POST | `/api/deployments` | operator | **Demo control.** `{"version": "v1"\|"v2", "note"?}` queues `deploy_version` for the agent. `409` while any operation is in flight, while an incident is active on the service, when the running version is unknown, or when that version already runs. Audited |
@@ -60,6 +61,12 @@ Rolling back for an incident is not a deployments call: it is the recovery actio
 executed through `/api/incidents/{id}/approve` and `/recover` like any other. `/recover` answers `409` (and keeps the
 approval) when there is no rollback target, i.e. the running release was not put in place by a recorded deploy. The
 incident is only `recovered` when verification also sees the app report the target release.
+
+Predictions: a time-to-threshold is only returned when the rise is significant (|slope| ≥ 2 standard errors and a
+minimum change), R² ≥ 0.6, there are at least 10 points and the crossing lies within the time span observed. The
+monitor records an `early_warning` timeline event (never an incident) when such an estimate is under an hour away, at
+most once per service and metric every 30 minutes. Per-minute roll-ups (`metric_rollups`, min/avg/max/p95) are kept 7
+days. No accuracy figure is returned: it has not been measured.
 
 Replay metrics: samples are deleted after `SAMPLE_RETENTION_MINUTES` (120). Before that happens, the monitor copies each
 incident's window into `incident_metric_archive` (worst value per bucket, at most 300 points). Incidents from before

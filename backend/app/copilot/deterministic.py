@@ -60,6 +60,9 @@ def plan(question: str) -> list[tuple[str, dict[str, Any]]]:
     if re.search(r"origin|root cause|first|currently|right now|cascade", q) or (
             not component_asked and re.search(r"impact|depend|blast|affect|break|downstream|upstream", q)):
         add("get_impact_analysis")
+    if re.search(r"predict|forecast|at risk|risk|early warning|going to (fail|break|crash)|will .*(fail|break|crash)"
+                 r"|run out|trend", q):
+        add("get_predicted_risks", window=15)
     if re.search(r"\blogs?\b|exception|stack ?trace|traceback", q):
         add("get_recent_logs", limit=25)
     if re.search(r"cpu|memory|latency|slow|error rate|metric|trend|spike|p95|throughput|load", q):
@@ -193,9 +196,21 @@ def _priority(d: dict, ref: str) -> list[str]:
     return out
 
 
+def _predictions(d: dict, ref: str) -> list[str]:
+    out = [f"{d['disclaimer']} [{ref}]"]
+    out.append(f"Confirmed incidents: {', '.join(d['confirmed_incidents']) or 'none active'}. "
+               f"Detected anomalies (last 5 min): {'; '.join(d['detected_anomalies']) or 'none'} [{ref}].")
+    for s in d["services"]:
+        moving = [m for m in s["metrics"] if m["state"] in ("rising", "above_threshold")]
+        out.append(f"{s['service']}: predicted risk **{s['risk_level']}** ({s['risk_score']}/100). "
+                   + (" ".join(f"{m['label']}: {m['summary']}" for m in moving) or "No rising trend in the last "
+                      f"{d['window_min']} min.") + f" [{ref}]")
+    return out
+
+
 WRITERS = {"status": _status, "incidents": _incidents, "incident": _incident, "logs": _logs, "metrics": _metrics,
            "operations": _operations, "impact": _impact, "component": _component,
-           "priority": _priority}
+           "priority": _priority, "predictions": _predictions}
 
 
 def compose(question: str, items: list[dict], errors: list[str]) -> str:

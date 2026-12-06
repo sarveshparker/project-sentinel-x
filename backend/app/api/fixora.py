@@ -175,6 +175,17 @@ def priority_queue(scope: str = Query(default="active", pattern="^(active|all)$"
     return queue(db, scope, limit)
 
 
+# ================================================================ predict (phase 8)
+@router.get("/predictions")
+def predicted_risks(window: int = Query(default=15), db: Session = Depends(get_db)):
+    """Confirmed incidents, detected anomalies and predicted risks, kept apart. Trends come from least squares over
+    recorded metrics; a time-to-threshold is only given when statistically defensible. Read-only."""
+    from app.predict.service import WINDOWS, predictions
+    if window not in WINDOWS:
+        raise HTTPException(422, f"window must be one of {', '.join(str(w) for w in sorted(WINDOWS))} (minutes)")
+    return predictions(db, window)
+
+
 # ================================================================ replay (phase 7)
 def _incident_or_404(db: Session, incident_id: int):
     from app.database.models import Incident

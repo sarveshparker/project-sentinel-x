@@ -6,6 +6,7 @@ import type {
   CopilotStatus,
   Deployment,
   PriorityQueue,
+  Predictions,
   Replay,
   DeploymentsOverview,
   HistoryPoint,
@@ -102,6 +103,7 @@ export const api = {
   impactNode: (id: string) => request<ImpactNodeDetail>(`/api/impact/${encodeURIComponent(id)}`),
   priority: (scope: "active" | "all" = "active", limit = 20) =>
     request<PriorityQueue>(`/api/priority?scope=${scope}&limit=${limit}`),
+  predictions: (window = 15) => request<Predictions>(`/api/predictions?window=${window}`),
   replay: (id: number) => request<Replay>(`/api/incidents/${id}/replay`),
   deployments: (limit = 20) => request<DeploymentsOverview>(`/api/deployments?limit=${limit}`),
   copilotStatus: () => request<CopilotStatus>("/api/copilot/status"),

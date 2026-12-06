@@ -10,6 +10,7 @@ import {
   Lock,
   type LucideIcon,
   MemoryStick,
+  TrendingUp,
   Power,
   Rocket,
   ScrollText,
@@ -31,6 +32,7 @@ import type { IncidentSummary, Operation, Scenario } from "@/lib/types";
 const ICON: Record<Scenario, LucideIcon> = {
   cpu_hog: Cpu,
   memory_leak: MemoryStick,
+  gradual_leak: TrendingUp,
   latency_spike: Hourglass,
   crash: Power,
   error_storm: Unplug,
