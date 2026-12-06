@@ -99,12 +99,12 @@ export default function FailureLabPage() {
         <span className="grid size-10 place-items-center rounded-md bg-marigold/25 text-ink"><Rocket className="size-5" aria-hidden /></span>
         <span className="min-w-60 flex-1">
           <span className="block text-lg font-extrabold tracking-[-0.01em]">Bad deployment</span>
-          <span className="block text-sm text-ink-2">Deploy release v2 of the storefront and watch Sentinel compare it with v1, open an incident and recommend an approved rollback.</span>
+          <span className="block text-sm text-ink-2">Deploy release v2 of the storefront and watch CODE HIRA compare it with v1, open an incident and recommend an approved rollback.</span>
         </span>
         <span className="inline-flex items-center gap-1 text-sm font-semibold text-accent">Deployments <ArrowRight className="size-4" aria-hidden /></span>
       </Link>
 
-      <Card title="Recent injections" icon={ScrollText} className="mt-8" action={<span>and the incident Sentinel opened for each</span>}>
+      <Card title="Recent injections" icon={ScrollText} className="mt-8" action={<span>and the incident CODE HIRA opened for each</span>}>
         {!injections.length ? <Empty icon={FlaskConical} title="No injections yet">Pick a simulation above. Detection usually takes 6–10 seconds.</Empty> : (
           <ul className="-my-2 divide-y divide-line">
             {injections.map((o) => <InjectionRow key={o.id} op={o} incidents={inc.data?.incidents ?? []} />)}
@@ -150,7 +150,7 @@ function ScenarioCard({ s, agentOnline }: { s: ScenarioInfo; agentOnline: boolea
       <h3 className="mt-4 text-lg font-extrabold tracking-[-0.01em]">{s.label}</h3>
       <p className="mt-1 text-sm text-ink-2">{s.detail}</p>
       <p className="mt-3 rounded-md bg-panel-2 px-3 py-2 text-xs text-ink-2">
-        <b className="text-ink">Sentinel should detect:</b> {s.expect}
+        <b className="text-ink">CODE HIRA should detect:</b> {s.expect}
       </p>
       <div className="mt-auto pt-4">
         {!confirming ? (
@@ -160,7 +160,7 @@ function ScenarioCard({ s, agentOnline }: { s: ScenarioInfo; agentOnline: boolea
         ) : (
           <div role="alertdialog" aria-label={`Confirm ${s.label}`} className="space-y-2">
             <p className="text-xs font-semibold text-crit">
-              Inject “{s.label}” into the test application{s.disruptive ? ". It will stop answering until Sentinel recovers it" : ""}?
+              Inject “{s.label}” into the test application{s.disruptive ? ". It will stop answering until CODE HIRA recovers it" : ""}?
             </p>
             <div className="flex gap-2">
               <Button variant="danger-solid" className="flex-1" busy={busy} onClick={inject}>Confirm injection</Button>

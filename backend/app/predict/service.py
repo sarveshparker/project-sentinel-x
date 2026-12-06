@@ -69,7 +69,7 @@ METHOD = {
     "caveats": [
         "A straight-line trend assumes the recent pattern continues. Restarts, traffic changes and fixes break it.",
         "Neighbouring samples are correlated, so the significance test is optimistic; it is a filter, not a proof.",
-        "No accuracy figure is shown because Sentinel has not measured how often these estimates come true.",
+        "No accuracy figure is shown because CODE HIRA has not measured how often these estimates come true.",
     ],
     "disclaimer": "Predicted risks are estimates from recorded trends. They do not mean a failure will happen.",
 }
@@ -214,7 +214,7 @@ def _eta(f: Fit, x_last: float, threshold: float, span: float, metric: str,
     minutes = remaining / f.slope
     if minutes > span:
         return None, (f"No time-to-threshold: at this rate the crossing would be further away than the {span:.0f} min "
-                      "observed, and Sentinel does not extrapolate beyond what it has seen.")
+                      "observed, and CODE HIRA does not extrapolate beyond what it has seen.")
     hi, lo = f.slope + T_SIG * f.se_slope, f.slope - T_SIG * f.se_slope
     low = remaining / hi
     high = remaining / lo if lo > 0 else None

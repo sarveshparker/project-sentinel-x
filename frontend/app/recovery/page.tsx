@@ -19,7 +19,7 @@ export default function RecoveryPage() {
     <>
       <PageHeader
         n={5} title="Recovery Centre"
-        subtitle="Human-approved, allowlisted, verified recovery. The AI recommends; an operator approves; the local agent executes; Sentinel verifies."
+        subtitle="Human-approved, allowlisted, verified recovery. The AI recommends; an operator approves; the local agent executes; CODE HIRA verifies."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <IncidentPicker

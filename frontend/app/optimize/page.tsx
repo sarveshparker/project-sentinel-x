@@ -70,7 +70,7 @@ export default function OptimizePage() {
       <PageHeader
         n={sectionOf("/optimize")}
         title="Optimize"
-        subtitle="A read-only review of how much memory and CPU each service uses against what it is given. Recommendations are manual steps for you to weigh; estimated savings are kept apart from savings Sentinel has actually observed."
+        subtitle="A read-only review of how much memory and CPU each service uses against what it is given. Recommendations are manual steps for you to weigh; estimated savings are kept apart from savings CODE HIRA has actually observed."
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-3">

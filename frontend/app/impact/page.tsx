@@ -11,7 +11,7 @@ import type { ImpactEdge, ImpactGraph, ImpactNode, ImpactRelation, ImpactStatus 
 
 // ---------------------------------------------------------------- layout
 // A fixed, hand-placed layout: consumers on the left, what they rely on to the right, the monitored storefront on
-// top and the Sentinel platform below. Fixed positions keep the map stable between polls (no jumping nodes).
+// top and the CODE HIRA platform below. Fixed positions keep the map stable between polls (no jumping nodes).
 const W = 200;
 const H = 64;
 const POS: Record<string, [number, number]> = {
@@ -92,7 +92,7 @@ export default function ImpactPage() {
       <PageHeader
         n={sectionOf("/impact")}
         title="Impact"
-        subtitle="How the parts of the monitored storefront and of Sentinel X depend on each other, with live health. Every connection is a real call in the code; anything without fresh telemetry is shown as unknown, never guessed."
+        subtitle="How the parts of the monitored storefront and of CODE HIRA depend on each other, with live health. Every connection is a real call in the code; anything without fresh telemetry is shown as unknown, never guessed."
       />
       {g.error && <div className="mb-6"><ErrorNote>{g.error}</ErrorNote></div>}
 
@@ -220,7 +220,7 @@ function Graph({ graph, sel, onPick }: { graph: ImpactGraph; sel: string; onPick
 
         <line x1="0" x2={VIEW_W} y1={LANE_SPLIT} y2={LANE_SPLIT} stroke="var(--color-line)" strokeDasharray="2 5" />
         <text x={VIEW_W - 4} y="16" textAnchor="end" className="fill-muted font-mono text-[10.5px] uppercase tracking-[0.1em]">Monitored storefront</text>
-        <text x={VIEW_W - 4} y={LANE_SPLIT + 18} textAnchor="end" className="fill-muted font-mono text-[10.5px] uppercase tracking-[0.1em]">Sentinel platform</text>
+        <text x={VIEW_W - 4} y={LANE_SPLIT + 18} textAnchor="end" className="fill-muted font-mono text-[10.5px] uppercase tracking-[0.1em]">CODE HIRA platform</text>
 
         {graph.edges.map((e) => {
           const a = pos[e.source];

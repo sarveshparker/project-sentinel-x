@@ -316,7 +316,7 @@ export function RecoveryPanel({ inc, onChange }: { inc: IncidentDetail; onChange
                   </p>
                   <p className="mt-1 text-xs text-ink-2">
                     The test service is unavailable for about 2–5 s while it restarts. Only this allowlisted action runs, it is
-                    recorded in the audit log under your name, and Sentinel verifies the result with fresh measurements.
+                    recorded in the audit log under your name, and CODE HIRA verifies the result with fresh measurements.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="recovery" busy={busy === "approve"} disabled={!!busy} onClick={() => run("approve")}>

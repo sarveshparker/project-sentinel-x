@@ -119,7 +119,7 @@ export default function LiveMonitoringPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-muted">A dash (—) means the metric does not apply or has not been measured. Sentinel never fills gaps with made-up values.</p>
+          <p className="mt-3 text-xs text-muted">A dash (—) means the metric does not apply or has not been measured. CODE HIRA never fills gaps with made-up values.</p>
         </Card>
 
         <Card title={`Application logs · ${logs.data?.service ?? "test app"}`} icon={ScrollText} action={<span>latest {logs.data?.lines.length ?? 0} lines</span>}>

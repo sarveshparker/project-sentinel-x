@@ -27,7 +27,7 @@ SEVERITY_RE = re.compile(r"\b(critical|high|medium|low)\b", re.I)
 CAN_NOT_ACT = (
     "I can only read data; I cannot restart, roll back, approve or change anything. "
     "To act, an operator signs in and uses the Recovery Centre: the AI diagnosis recommends an allowlisted action, "
-    "the operator approves it, the recovery agent runs it and Sentinel verifies the result."
+    "the operator approves it, the recovery agent runs it and CODE HIRA verifies the result."
 )
 
 HELP = (

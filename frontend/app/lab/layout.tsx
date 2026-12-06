@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Failure Injection Lab",
   description: "Controlled failure simulations against the authorized test application only.",
   alternates: { canonical: "/lab" },
-  openGraph: { title: "Failure Injection Lab · Sentinel X", url: "/lab" },
+  openGraph: { title: "Failure Injection Lab · CODE HIRA", url: "/lab" },
 };
 
 export default function Layout({ children }: LayoutProps<"/lab">) {

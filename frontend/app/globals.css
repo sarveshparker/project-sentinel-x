@@ -1,68 +1,79 @@
 @import "tailwindcss";
 
-/* Sentinel X design tokens.
- * Parchment page, warm-white panels, emerald for primary actions and healthy states, marigold for attention and
- * pending approvals, crimson (with white text) ONLY for critical alerts, failures and destructive states. */
+/* CODE HIRA design tokens.
+ * Quiet industrial: a near-black header band with a fading stripe motif, a warm light-grey page, light-weight
+ * display type, thin rules and outlined pill buttons. Coral is decoration only (rules, marks, selection); it is never
+ * used for status, so it can't be mistaken for an alert. Status colours keep their meaning and always come with an icon
+ * or a label: green healthy, amber attention, burnt orange high, crimson (with white text) ONLY for critical states. */
 @theme inline {
-  --color-bg: #f3ebdd;          /* parchment: main background */
-  --color-panel: #fffcf5;       /* warm white: cards */
-  --color-panel-2: #f8f1e4;     /* inset surfaces inside cards */
-  --color-line: #e2d9c8;        /* soft parchment borders */
-  --color-line-strong: #cbbfa6;
-  --color-ink: #292a24;         /* warm charcoal: primary text */
-  --color-ink-2: #4b4b42;
-  --color-muted: #77766a;       /* muted olive-grey: secondary text */
-  --color-accent: #16734a;      /* emerald: primary actions */
-  --color-accent-deep: #105c3c; /* deep emerald: hover, rail */
-  --color-marigold: #e5a832;    /* highlights, pending approval fills */
+  --color-bg: #e8e8e2;          /* warm light grey: main background */
+  --color-panel: #f4f4f0;       /* off-white: cards */
+  --color-panel-2: #ecece6;     /* inset surfaces inside cards */
+  --color-line: #d5d5cd;        /* thin rules */
+  --color-line-strong: #b1b1a9;
+  --color-ink: #191913;         /* near-black: primary text */
+  --color-ink-2: #3a3a31;
+  --color-muted: #63635a;       /* secondary text (4.6:1 on the page) */
+  --color-accent: #545268;      /* slate: primary actions, links, focus */
+  --color-accent-deep: #3e3c50;
+  --color-coral: #fa6147;       /* decoration only */
+  --color-night: #0e0e08;       /* header band */
+  --color-on-night: #e5e5df;
+  --color-on-night-muted: #a6a6a0;
+  --color-marigold: #e5a832;    /* attention and pending approval fills */
   --color-on-crit: #ffffff;
   /* status, always paired with an icon or a label */
-  --color-ok: #16734a;
-  --color-warn: #8a5a00;        /* marigold family, dark enough for text on parchment */
+  --color-ok: #1d7347;
+  --color-warn: #8a5a00;
   --color-high: #a4511b;
   --color-crit: #c62828;
-  --color-idle: #77766a;
+  --color-idle: #63635a;
   --font-sans: var(--font-inter), "Helvetica Neue", Arial, sans-serif;
-  --font-heading: var(--font-manrope), var(--font-inter), sans-serif;
-  --font-metric: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  --font-heading: var(--font-inter-tight), var(--font-inter), "Helvetica Neue", Arial, sans-serif;
+  --font-metric: var(--font-inter-tight), var(--font-inter), sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
-  --radius-2xl: 18px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
 }
 
 html {
   color-scheme: light;
 }
 
-/* A faint paper grain over the parchment (an SVG noise tile, ~3% opacity). */
 body {
   background-color: var(--color-bg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-feature-settings: "cv11" 1;
 }
 
-h1, h2, h3 {
+/* Large type is light, not bold. These rules sit outside Tailwind's layers on purpose, so they win over the older
+ * per-heading weight utilities; small uppercase labels (.mono-label) keep their own weight. */
+:where(h1, h2, h3):not(.mono-label) {
   font-family: var(--font-heading);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+.metric {
+  font-weight: 300;
 }
 
 ::selection {
-  background: var(--color-marigold);
-  color: var(--color-ink);
+  background: var(--color-coral);
+  color: var(--color-night);
 }
 
 /* small uppercase label: section eyebrows, card titles, metadata */
 @utility mono-label {
   font-family: var(--font-heading);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.3;
   text-transform: uppercase;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.14em;
 }
 
 /* large operational numbers */
@@ -72,9 +83,24 @@ h1, h2, h3 {
   letter-spacing: -0.02em;
 }
 
+/* Horizontal stripes under the dark header band: thick at the top, thinning out into the page (72px tall). */
+@utility stripe-fade {
+  --n: var(--color-night);
+  background-image: linear-gradient(
+    to bottom,
+    var(--n) 0 14px, transparent 14px 17px,
+    var(--n) 17px 26px, transparent 26px 30px,
+    var(--n) 30px 36px, transparent 36px 41px,
+    var(--n) 41px 45px, transparent 45px 51px,
+    var(--n) 51px 53.5px, transparent 53.5px 60px,
+    var(--n) 60px 61.5px, transparent 61.5px 68px,
+    var(--n) 68px 68.75px, transparent 68.75px
+  );
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: #cbbfa6 transparent;
+  scrollbar-color: #b1b1a9 transparent;
 }
 
 @keyframes pulse-dot {

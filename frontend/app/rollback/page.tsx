@@ -78,7 +78,7 @@ export default function DeploymentsPage() {
         <Card title="Deployment history" icon={ScrollText} action={<span>newest first</span>}>
           {!d ? <Empty title="Loading…" /> : !d.deployments.length ? (
             <Empty icon={Rocket} title="No deployments recorded yet">
-              The storefront runs the release it started with. Deploy one with the control on this page and Sentinel compares it with the release before it.
+              The storefront runs the release it started with. Deploy one with the control on this page and CODE HIRA compares it with the release before it.
             </Empty>
           ) : (
             <ol className="-my-2 divide-y divide-line">{d.deployments.map((x) => <DeploymentRow key={x.id} x={x} />)}</ol>
@@ -91,7 +91,7 @@ export default function DeploymentsPage() {
             {d ? (
               <div className="space-y-3 text-sm text-ink-2">
                 <p>
-                  {d.check.settle_s + d.check.after_window_s} s after a deploy, Sentinel compares stored telemetry from the {d.check.before_window_s} s before it
+                  {d.check.settle_s + d.check.after_window_s} s after a deploy, CODE HIRA compares stored telemetry from the {d.check.before_window_s} s before it
                   (old release) with {d.check.settle_s}–{d.check.settle_s + d.check.after_window_s} s after it (new release). Each side needs at least {d.check.min_samples} samples, otherwise the result is <b>inconclusive</b>.
                 </p>
                 <p className="font-semibold text-ink">It is a regression if any of these hold:</p>

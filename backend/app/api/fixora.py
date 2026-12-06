@@ -258,7 +258,7 @@ def knowledge_runbook(category: str = Path(max_length=40)):
 def optimization(window: int = Query(default=1440), db: Session = Depends(get_db)):
     """Resource findings (over-provisioned memory, excessive usage, repeated CPU spikes, memory released only by
     restarts, idle demo service) with evidence, recommendations, risks, ESTIMATED savings and, separately, VERIFIED
-    savings. Read-only: Sentinel never changes an allocation."""
+    savings. Read-only: CODE HIRA never changes an allocation."""
     from app.optimize.service import WINDOWS, optimize
     if window not in WINDOWS:
         raise HTTPException(422, f"window must be one of {', '.join(str(w) for w in sorted(WINDOWS))} (minutes)")

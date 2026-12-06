@@ -40,7 +40,7 @@ export default function ReplayPage() {
       <PageHeader
         n={sectionOf("/replay")}
         title="Incident Replay"
-        subtitle="Reconstruct what happened, step by step, from what Sentinel actually recorded: samples, timeline events, diagnoses, approvals, operations and verifications. Where a record does not exist the step says so; nothing is filled in."
+        subtitle="Reconstruct what happened, step by step, from what CODE HIRA actually recorded: samples, timeline events, diagnoses, approvals, operations and verifications. Where a record does not exist the step says so; nothing is filled in."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <IncidentPicker prefer={(i) => i.status === "recovered"} emptyTitle="No incidents to replay yet">

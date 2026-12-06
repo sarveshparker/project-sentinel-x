@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Incident History",
   description: "Closed incidents, diagnoses and recovery outcomes.",
   alternates: { canonical: "/history" },
-  openGraph: { title: "Incident History · Sentinel X", url: "/history" },
+  openGraph: { title: "Incident History · CODE HIRA", url: "/history" },
 };
 
 export default function Layout({ children }: LayoutProps<"/history">) {

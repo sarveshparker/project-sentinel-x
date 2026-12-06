@@ -342,7 +342,7 @@ TOOLS: dict[str, Tool] = {t.name: t for t in (
          "would fail if it went down.", {
         "component": {"type": "string", "enum": [n.id for n in NODES], "description": "Component id."}},
          component_detail, ["component"]),
-    Tool("get_incident_priority", "Incidents ranked by Sentinel's reproducible priority score (0-100): the factor "
+    Tool("get_incident_priority", "Incidents ranked by CODE HIRA's reproducible priority score (0-100): the factor "
          "breakdown and reasons, affected components, investigation order and recommended response. Scores are "
          "computed by the backend; explain them, never change them.", {
         "scope": {"type": "string", "enum": ["active", "all"], "description": "Active incidents or recent ones."}},
@@ -361,7 +361,7 @@ TOOLS: dict[str, Tool] = {t.name: t for t in (
         "incident_id": {"type": "integer", "description": "Numeric incident id."}}, similar_incidents, ["incident_id"]),
     Tool("get_optimization", "Read-only resource review: CPU and memory use against the allocation, over-provisioned "
          "memory, excessive usage, repeated CPU spikes, memory only released by restarts, idle demo service. ESTIMATED "
-         "savings are kept apart from VERIFIED savings; money only when a price is configured. Sentinel never changes "
+         "savings are kept apart from VERIFIED savings; money only when a price is configured. CODE HIRA never changes "
          "infrastructure.", {
         "window": {"type": "integer", "enum": [60, 1440, 10080], "description": "Window in minutes."}},
          optimization, ["window"]),

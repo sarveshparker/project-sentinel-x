@@ -65,7 +65,7 @@ export default function CommandCentre() {
       <PageHeader
         n={1}
         title="Command Centre"
-        subtitle="System health, live measurements and every step Sentinel takes, from detection to verified recovery."
+        subtitle="System health, live measurements and every step CODE HIRA takes, from detection to verified recovery."
       />
 
       {m.error && <div className="mb-6"><ErrorNote>{m.error}. Start the backend or check NEXT_PUBLIC_API_URL.</ErrorNote></div>}
@@ -189,7 +189,7 @@ export default function CommandCentre() {
           <Card title="Failure Injection Lab" icon={FlaskConical}>
             <p className="text-sm text-ink-2">
               Run a controlled CPU, memory, latency or stop failure against the authorized test application, then watch
-              Sentinel detect, diagnose and recover it.
+              CODE HIRA detect, diagnose and recover it.
             </p>
             <div className="mt-4"><PillLink href="/lab">Open the Lab</PillLink></div>
           </Card>

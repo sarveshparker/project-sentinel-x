@@ -1,4 +1,4 @@
-"""The structured contract between the AI (or the rule engine) and the rest of Sentinel."""
+"""The structured contract between the AI (or the rule engine) and the rest of CODE HIRA."""
 from __future__ import annotations
 
 from typing import Any, Literal

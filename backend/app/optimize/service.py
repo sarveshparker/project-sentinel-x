@@ -1,4 +1,4 @@
-"""Resource optimisation (FIXORA phase 10). READ-ONLY: Sentinel never changes an allocation, a limit or an instance.
+"""Resource optimisation (FIXORA phase 10). READ-ONLY: CODE HIRA never changes an allocation, a limit or an instance.
 Every recommendation is a manual step for a person, and nothing here can apply it.
 
 Data: the per-minute roll-ups (kept 7 days) of each service's CPU and memory, the allocation the service reports
@@ -14,7 +14,7 @@ Findings (each with its evidence, the rule that fired, a recommendation and the 
   idle_demo_service         no demo activity (incident, injection, deploy, recovery) for ≥ 6 h and CPU p95 ≤ 10 %
 
 Savings are ESTIMATES: memory that a smaller allocation would free, and money only when a price is configured
-(OPTIMIZE_PRICE_PER_GB_MONTH). VERIFIED savings are separate: an allocation decrease that Sentinel actually observed in
+(OPTIMIZE_PRICE_PER_GB_MONTH). VERIFIED savings are separate: an allocation decrease that CODE HIRA actually observed in
 telemetry, followed by at least an hour of healthy operation at the new size.
 """
 from __future__ import annotations
@@ -76,10 +76,10 @@ METHOD = {
     "estimated": "Estimated savings are what a recommendation would free if you applied it and usage stayed like this "
                  "window. Money is shown only when OPTIMIZE_PRICE_PER_GB_MONTH is set, and is your price times the "
                  "memory, not a bill.",
-    "verified": f"Verified savings are allocation decreases Sentinel actually observed in telemetry, followed by at "
+    "verified": f"Verified savings are allocation decreases CODE HIRA actually observed in telemetry, followed by at "
                 f"least {VERIFY_MINUTES} minutes at the new size with memory under its alert threshold and no memory "
-                "incident. Sentinel never makes the change itself.",
-    "disclaimer": "Sentinel never changes infrastructure. Every recommendation is a manual step for a person to "
+                "incident. CODE HIRA never makes the change itself.",
+    "disclaimer": "CODE HIRA never changes infrastructure. Every recommendation is a manual step for a person to "
                   "review and apply; nothing on this page can apply it.",
 }
 
@@ -134,7 +134,7 @@ def _cpu_allocation(service: str) -> dict[str, Any]:
                                            "CPU % is of one core"}
         return {"cores": None, "note": "the agent does not report the container's CPU limit, so no CPU resize is "
                                        "estimated"}
-    return {"cores": None, "note": "not known to Sentinel; no CPU resize is estimated"}
+    return {"cores": None, "note": "not known to CODE HIRA; no CPU resize is estimated"}
 
 
 def _price(mb: float, hours: float = HOURS_PER_MONTH) -> dict[str, Any] | None:
@@ -337,7 +337,7 @@ def _analyse(db: Session, service: str, since: datetime, window: int, th: dict, 
                                       "counts_toward_total": False,
                                       "basis": f"{a_mb:.0f} MB allocation × {hours:.1f} h running while idle"}
                 if a_mb else None,
-                "risks": ["While stopped, Sentinel cannot detect or recover anything on it, and the dashboard shows "
+                "risks": ["While stopped, CODE HIRA cannot detect or recover anything on it, and the dashboard shows "
                           "the agent offline."],
                 "links": [{"label": "Failure Injection Lab", "href": "/lab"}],
             })
@@ -443,7 +443,7 @@ def optimize(db: Session, window: int = 1440) -> dict[str, Any]:
         "estimated": {"memory_mb": total_mb, "money": _price(total_mb),
                       "note": "If every allocation recommendation were applied and usage stayed like this window."},
         "verified": {"items": verified, "memory_mb": ver_mb, "money": _price(ver_mb),
-                     "note": "No allocation change has been observed, so nothing is verified. Sentinel never changes "
+                     "note": "No allocation change has been observed, so nothing is verified. CODE HIRA never changes "
                              "allocations itself." if not verified else METHOD["verified"]},
         "pricing": {"configured": bool(settings.optimize_price_gb_month),
                     "price_gb_month": settings.optimize_price_gb_month, "currency": settings.optimize_currency,

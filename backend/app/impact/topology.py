@@ -1,4 +1,4 @@
-"""The dependency map of everything Sentinel X runs or watches.
+"""The dependency map of everything CODE HIRA runs or watches.
 
 Every edge here is a real runtime relationship, and `evidence` names the code that creates it, so the graph can be
 checked against the source. Nothing decorative: if a component does not call another, there is no edge.
@@ -53,9 +53,9 @@ NODES: tuple[Node, ...] = (
          "Memory pressure on the whole storefront process", parent=DEMO),
     Node("worker-pool", "Worker pool (CPU)", "component", "high", True,
          "Every request is starved of CPU: storefront-wide latency", parent=DEMO),
-    Node("sentinel-control-plane", "Sentinel control plane", "platform", "high", False,
+    Node("sentinel-control-plane", "CODE HIRA control plane", "platform", "high", False,
          "No detection, AI diagnosis or approvals"),
-    Node("sentinel-database", "Sentinel database", "database", "high", False,
+    Node("sentinel-database", "CODE HIRA database", "database", "high", False,
          "Incidents, approvals and audit cannot be recorded"),
     Node("sentinel-recovery-agent", "Recovery agent", "platform", "high", False,
          "No telemetry from the demo service and no recovery can be executed"),

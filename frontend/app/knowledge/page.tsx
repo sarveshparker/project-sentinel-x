@@ -18,7 +18,7 @@ export default function KnowledgePage() {
       <PageHeader
         n={sectionOf("/knowledge")}
         title="Knowledge"
-        subtitle="What Sentinel has learned from past incidents: what went wrong, what was tried and what verification confirmed. Search it, find incidents like the one in front of you, and read the runbook. Past fixes are shown as evidence, re-checked against today's conditions, never as orders."
+        subtitle="What CODE HIRA has learned from past incidents: what went wrong, what was tried and what verification confirmed. Search it, find incidents like the one in front of you, and read the runbook. Past fixes are shown as evidence, re-checked against today's conditions, never as orders."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <KnowledgeView />
@@ -158,7 +158,7 @@ function SimilarSection({ pick }: { pick: (id: number) => void }) {
   const id = fromUrl ?? (list.find((i) => active.includes(i.status)) ?? list[0])?.id ?? null;
 
   if (data && !list.length) {
-    return <Card title="Similar incidents" icon={Layers}><Empty title="No incidents yet">Knowledge grows from incidents Sentinel has handled. Run a simulation in the Failure Injection Lab.</Empty></Card>;
+    return <Card title="Similar incidents" icon={Layers}><Empty title="No incidents yet">Knowledge grows from incidents CODE HIRA has handled. Run a simulation in the Failure Injection Lab.</Empty></Card>;
   }
   return (
     <Card title="Similar incidents and what worked" icon={Layers}
@@ -281,7 +281,7 @@ function Runbooks() {
   return (
     <Card title="Runbooks" icon={BookMarked} action={`version ${r.data.version}`}>
       <p className="mb-3 text-sm text-ink-2">
-        One procedure per failure category, kept with the code and reviewed like it. Steps point to Sentinel&apos;s own
+        One procedure per failure category, kept with the code and reviewed like it. Steps point to CODE HIRA&apos;s own
         pages; there are no commands to copy, and every action goes through approval.
       </p>
       <div className="space-y-2">
@@ -350,7 +350,7 @@ function Totals({ o }: { o: KnowledgeOverview }) {
         ))}
       </dl>
       {o.not_searched > 0 && <p className="mt-3 text-xs text-muted">{o.not_searched} older incidents are not searched.</p>}
-      <p className="mt-3 text-xs text-muted">Stored in Sentinel&apos;s database; on a host without a persistent database it starts empty after a restart.</p>
+      <p className="mt-3 text-xs text-muted">Stored in CODE HIRA&apos;s database; on a host without a persistent database it starts empty after a restart.</p>
     </Card>
   );
 }

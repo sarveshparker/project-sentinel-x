@@ -19,7 +19,7 @@ export default function IncidentsPage() {
     <>
       <PageHeader
         n={3} title="Incidents"
-        subtitle="Every anomaly Sentinel confirmed. Related signals are correlated into one incident, never duplicated."
+        subtitle="Every anomaly CODE HIRA confirmed. Related signals are correlated into one incident, never duplicated."
         actions={
           <div className="flex rounded-md border border-line bg-panel p-0.5" role="tablist">
             {FILTERS.map((f) => (

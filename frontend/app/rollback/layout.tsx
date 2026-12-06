@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Deployments",
   description: "Releases of the monitored service: what is running, how each deploy compared with the one before, and approval-gated rollback verified by the running version.",
   alternates: { canonical: "/rollback" },
-  openGraph: { title: "Deployments · Sentinel X", url: "/rollback" },
+  openGraph: { title: "Deployments · CODE HIRA", url: "/rollback" },
 };
 
 export default function Layout({ children }: LayoutProps<"/rollback">) {

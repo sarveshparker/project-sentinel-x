@@ -246,7 +246,7 @@ def test_api_is_read_only_and_validates_the_window(client):
     before = counts()
     for w in (60, 1440, 10080):
         r = client.get(f"/api/optimize?window={w}")
-        assert r.status_code == 200 and r.json()["method"]["disclaimer"].startswith("Sentinel never changes")
+        assert r.status_code == 200 and r.json()["method"]["disclaimer"].startswith("CODE HIRA never changes")
     assert counts() == before
     assert client.get("/api/optimize?window=30").status_code == 422
     assert client.post("/api/optimize", json={}).status_code == 405
@@ -258,5 +258,5 @@ def test_copilot_reports_estimates_and_verified_savings_apart(db_only):
     with unit_of_work() as db:
         (found,) = run_tool(db, "get_optimization", {"window": 1440})
     text = compose("Are we wasting any resources?", [{"ref": "C1", "kind": found.kind, "data": found.data}], [])
-    assert "Sentinel never changes infrastructure" in text and "Estimated: 384 MB" in text
+    assert "CODE HIRA never changes infrastructure" in text and "Estimated: 384 MB" in text
     assert "Verified savings: 0 MB" in text and "OPTIMIZE_PRICE_PER_GB_MONTH" in text

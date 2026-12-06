@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Manrope, Space_Grotesk } from "next/font/google";
+import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { Shell } from "@/components/Shell";
 import "./globals.css";
 
-// Headings: Manrope · body: Inter · large metrics: Space Grotesk · technical logs: JetBrains Mono.
-const heading = Manrope({ variable: "--font-manrope", subsets: ["latin"], weight: ["500", "600", "700", "800"] });
+// Headings and large metrics: Inter Tight (variable, light weights) · body: Inter · technical logs: JetBrains Mono.
+const heading = Inter_Tight({ variable: "--font-inter-tight", subsets: ["latin"] });
 const body = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const metric = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 const mono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"], weight: ["400", "500", "600"] });
 
 const DESCRIPTION =
@@ -14,27 +13,27 @@ const DESCRIPTION =
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://sentinel-x-command-center.vercel.app"),
-  title: { default: "Sentinel X · Autonomous AI-SRE", template: "%s · Sentinel X" },
+  title: { default: "CODE HIRA · Autonomous AI-SRE", template: "%s · CODE HIRA" },
   description: DESCRIPTION,
-  applicationName: "Sentinel X",
+  applicationName: "CODE HIRA",
   // An operations console: keep it out of search indexes (see also app/robots.ts).
   robots: { index: false, follow: false },
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    siteName: "Sentinel X",
-    title: "Sentinel X · Autonomous AI-SRE",
+    siteName: "CODE HIRA",
+    title: "CODE HIRA · Autonomous AI-SRE",
     description: DESCRIPTION,
     url: "/",
   },
-  twitter: { card: "summary", title: "Sentinel X · Autonomous AI-SRE", description: DESCRIPTION },
+  twitter: { card: "summary", title: "CODE HIRA · Autonomous AI-SRE", description: DESCRIPTION },
 };
 
-export const viewport: Viewport = { themeColor: "#f3ebdd" };
+export const viewport: Viewport = { themeColor: "#0e0e08" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${heading.variable} ${body.variable} ${metric.variable} ${mono.variable} h-full antialiased`}>
+    <html lang="en" className={`${heading.variable} ${body.variable} ${mono.variable} h-full antialiased`}>
       <body className="min-h-full">
         <Shell>{children}</Shell>
       </body>

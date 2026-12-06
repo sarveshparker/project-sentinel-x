@@ -1,6 +1,6 @@
 """Operational knowledge (FIXORA phase 9): search, similar incidents, failure patterns and suggestions.
 
-Everything is computed on demand from what Sentinel already stores (incidents, diagnoses, recovery operations,
+Everything is computed on demand from what CODE HIRA already stores (incidents, diagnoses, recovery operations,
 verifications) plus the versioned runbooks in runbooks.py. Nothing here changes state, and no function here can start
 a recovery: suggestions only say whether the normal approval workflow would accept an action right now.
 
@@ -73,7 +73,7 @@ METHOD = {
          "(Jaccard; full marks at 0.5)."},
     ],
     "levels": {"strong": STRONG, "partial": PARTIAL, "weak": SHOW_SIMILAR_FROM},
-    "success": "A past recovery counts as successful only if Sentinel's verification passed. An operation that ran "
+    "success": "A past recovery counts as successful only if CODE HIRA's verification passed. An operation that ran "
                "but failed or was never verified does not count, and a job that never ran is ignored.",
     "validation": [
         "The action is in the recovery allowlist (executable actions only).",
@@ -336,7 +336,7 @@ def validate(db: Session, inc: Incident, target: dict, action: str, verified: li
     if executable:
         checks.append(_check("Allowlisted action", "pass", f"{action} is in the recovery allowlist."))
     else:
-        checks.append(_check("Automated action", "info", "Not an automated action: a person does this; Sentinel "
+        checks.append(_check("Automated action", "info", "Not an automated action: a person does this; CODE HIRA "
                              "executes nothing."))
     if terminal:
         checks.append(_check("Incident needs recovery", "info", f"{inc.code} is already "

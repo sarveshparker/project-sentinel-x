@@ -122,7 +122,7 @@ export default function CopilotPage() {
       <PageHeader
         n={sectionOf("/copilot")}
         title="Copilot"
-        subtitle="Ask about Sentinel X in plain English. Answers come only from Sentinel's own data, cite it, and link to where you can check it. The Copilot can read but never change anything."
+        subtitle="Ask about CODE HIRA in plain English. Answers come only from CODE HIRA's own data, cite it, and link to where you can check it. The Copilot can read but never change anything."
         actions={
           messages.length > 0 && (
             <Button onClick={reset} disabled={pending}>
@@ -146,7 +146,7 @@ export default function CopilotPage() {
           {pending && (
             <div className="flex items-center gap-2 text-sm text-muted">
               <span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-accent/60" /><span className="relative inline-flex size-2.5 rounded-full bg-accent" /></span>
-              Reading Sentinel data…
+              Reading CODE HIRA data…
             </div>
           )}
           <div ref={endRef} />
@@ -258,7 +258,7 @@ function Answer({ m }: { m: CopilotMessage }) {
           {(g.citations_removed?.length ?? 0) > 0 && (
             <li className="flex gap-1.5 text-warn"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />Removed {g.citations_removed!.length} citation(s) to data that was never read ({g.citations_removed!.join(", ")}).</li>
           )}
-          {g.action_claim_flagged && <li className="flex gap-1.5 text-warn"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />The answer claimed an action; Sentinel added a correction because the Copilot cannot act.</li>}
+          {g.action_claim_flagged && <li className="flex gap-1.5 text-warn"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />The answer claimed an action; CODE HIRA added a correction because the Copilot cannot act.</li>}
         </ul>
       )}
 

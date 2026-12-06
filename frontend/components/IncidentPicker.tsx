@@ -25,7 +25,7 @@ export function IncidentPicker({
   const fromUrl = Number(params.get("id"));
   const selected = fromUrl || (list.find(prefer) ?? list[0])?.id;
 
-  if (data && !list.length) return <Card><Empty title={emptyTitle}>Run a simulation in the Failure Injection Lab to see Sentinel in action.</Empty></Card>;
+  if (data && !list.length) return <Card><Empty title={emptyTitle}>Run a simulation in the Failure Injection Lab to see CODE HIRA in action.</Empty></Card>;
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">

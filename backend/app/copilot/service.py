@@ -123,7 +123,7 @@ def guardrails(text: str, items: list[dict]) -> tuple[str, dict[str, Any]]:
     used = [r for r in cited if r in valid]
     action_claim = bool(ACTION_CLAIM_RE.search(text))
     if action_claim:
-        text += ("\n\nNote from Sentinel: the Copilot has read-only access and did not change anything. "
+        text += ("\n\nNote from CODE HIRA: the Copilot has read-only access and did not change anything. "
                  "Recovery actions only run after an operator approves them in the Recovery Centre.")
     checks = {
         "citations_valid": used,

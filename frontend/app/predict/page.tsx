@@ -101,7 +101,7 @@ function Separation({ d }: { d: Predictions }) {
   return (
     <section aria-label="Incidents, anomalies and predicted risks" className="grid gap-4 lg:grid-cols-3">
       <Card title={`Confirmed incidents · ${d.confirmed_incidents.length}`} icon={Siren} tone={d.confirmed_incidents.length ? "crit" : undefined}>
-        <p className="mb-2 text-xs text-muted">Opened by Sentinel and still active. These are happening, not predicted.</p>
+        <p className="mb-2 text-xs text-muted">Opened by CODE HIRA and still active. These are happening, not predicted.</p>
         {d.confirmed_incidents.length ? (
           <ul className="space-y-1.5 text-sm">
             {d.confirmed_incidents.map((i) => (

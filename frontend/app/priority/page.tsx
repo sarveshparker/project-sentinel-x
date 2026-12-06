@@ -60,7 +60,7 @@ export default function PriorityPage() {
           {!d ? <Card><Empty title="Loading…" /></Card> : !d.incidents.length ? (
             <Card>
               <Empty icon={Siren} title={scope === "active" ? "No active incidents" : "No incidents recorded yet"}>
-                {scope === "active" ? "Nothing to triage right now. When Sentinel opens an incident it is scored and ranked here." : "Incidents appear here once Sentinel detects one."}
+                {scope === "active" ? "Nothing to triage right now. When CODE HIRA opens an incident it is scored and ranked here." : "Incidents appear here once CODE HIRA detects one."}
               </Empty>
             </Card>
           ) : d.incidents.map((r) => <IncidentPriority key={r.incident.id} r={r} />)}

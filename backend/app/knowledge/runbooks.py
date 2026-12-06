@@ -7,7 +7,7 @@ Rules for editing (a test enforces the first two):
   * actions name only values of app.ai.schema.ALL_ACTIONS. A runbook never contains shell commands, container names
     or anything an operator could paste into a terminal: every executable step goes through the approval workflow.
   * every category in app.ai.schema.Category has a runbook.
-  * steps describe what to look at in Sentinel itself (pages, evidence, verification), not on a server.
+  * steps describe what to look at in CODE HIRA itself (pages, evidence, verification), not on a server.
 """
 from __future__ import annotations
 

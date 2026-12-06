@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { useOperator } from "@/hooks/useOperator";
 import { api } from "@/lib/api";
 import { getRememberedName, setOperator } from "@/lib/operator";
-import { Button, ErrorNote } from "./ui";
+import { Button, cx, ErrorNote } from "./ui";
 
-export function OperatorControl() {
+/** `onDark` is set where the control sits on the near-black rail or header. */
+export function OperatorControl({ onDark }: { onDark?: boolean }) {
   const op = useOperator();
   const [open, setOpen] = useState(false);
   // A11Y-002: when the dialog closes, focus returns to the header button (sign-in, or sign-out after signing in).
@@ -21,10 +22,10 @@ export function OperatorControl() {
   if (op)
     return (
       <div className="flex items-center gap-2">
-        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-ok">
+        <span className={cx("inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold", onDark ? "text-[#7fd1a4]" : "text-ok")}>
           <ShieldCheck className="size-3.5" aria-hidden /> Operator: <b className="truncate font-bold">{op.name}</b>
         </span>
-        <Button ref={trigger} variant="secondary" onClick={() => setOperator(null)} title="Sign out">
+        <Button ref={trigger} variant={onDark ? "night" : "secondary"} onClick={() => setOperator(null)} title="Sign out">
           <LogOut className="size-4" aria-hidden />
           <span className="sr-only sm:not-sr-only">Sign out</span>
         </Button>
@@ -33,7 +34,7 @@ export function OperatorControl() {
 
   return (
     <>
-      <Button ref={trigger} variant="primary" onClick={() => setOpen(true)} ariaLabel="Operator sign-in">
+      <Button ref={trigger} variant={onDark ? "night" : "primary"} onClick={() => setOpen(true)} ariaLabel="Operator sign-in" className="whitespace-nowrap">
         Operator sign-in <ArrowRight aria-hidden />
       </Button>
       {open && <OperatorDialog onClose={() => setOpen(false)} />}
@@ -77,10 +78,10 @@ export function OperatorDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px]" role="dialog" aria-modal aria-labelledby="op-title">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-xl border border-line bg-panel p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-night/50 p-4 backdrop-blur-[2px]" role="dialog" aria-modal aria-labelledby="op-title">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-lg border border-line bg-panel p-6 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
-          <h2 id="op-title" className="flex items-center gap-2 text-xl font-extrabold tracking-[-0.02em]">
+          <h2 id="op-title" className="flex items-center gap-2 text-xl">
             <KeyRound className="size-4 text-accent" aria-hidden /> Operator sign-in
           </h2>
           <button type="button" onClick={onClose} className="text-muted hover:text-ink" aria-label="Close">

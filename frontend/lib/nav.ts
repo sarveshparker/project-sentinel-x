@@ -1,4 +1,4 @@
-/** The sections of Sentinel X, in navigation order (numbered in page headers), in two groups. */
+/** The sections of CODE HIRA, in navigation order (numbered in page headers), in two groups. */
 export const NAV = [
   { href: "/", label: "Command Centre", group: "core" },
   { href: "/monitoring", label: "Live Monitoring", group: "core" },

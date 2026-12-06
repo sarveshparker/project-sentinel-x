@@ -52,7 +52,7 @@ async function request<T>(path: string, init: RequestInit & { operator?: boolean
   try {
     res = await fetch(`${API_URL}${path}`, { ...init, headers, cache: "no-store" });
   } catch {
-    throw new ApiError(0, `Cannot reach the Sentinel backend at ${API_URL}`);
+    throw new ApiError(0, `Cannot reach the CODE HIRA backend at ${API_URL}`);
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {

@@ -48,7 +48,7 @@ export interface ScenarioInfo {
   id: Scenario;
   label: string;
   detail: string;
-  /** what Sentinel is expected to detect, shown before the operator injects the fault */
+  /** what CODE HIRA is expected to detect, shown before the operator injects the fault */
   expect: string;
   /** the four blueprint simulations come first; the others are advanced stories */
   core: boolean;
@@ -77,5 +77,5 @@ export const SCENARIOS: ScenarioInfo[] = [
     expect: "Error rate over threshold, with upstream timeouts in the logs." },
   { id: "bad_config", label: "Bad config push", core: false,
     detail: "An invalid config is persisted to disk, so a restart alone will not fix it.",
-    expect: "5xx errors; a plain restart fails verification and Sentinel escalates to rollback." },
+    expect: "5xx errors; a plain restart fails verification and CODE HIRA escalates to rollback." },
 ];
