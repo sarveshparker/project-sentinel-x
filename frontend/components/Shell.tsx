@@ -8,6 +8,7 @@ import {
   BookMarked,
   Brain,
   FlaskConical,
+  Gauge,
   History,
   LayoutDashboard,
   ListOrdered,
@@ -47,6 +48,7 @@ const ICON: Record<(typeof NAV)[number]["href"], LucideIcon> = {
   "/priority": ListOrdered,
   "/replay": ListVideo,
   "/knowledge": BookMarked,
+  "/optimize": Gauge,
   "/settings": Settings,
 };
 

@@ -84,7 +84,7 @@ export default function LiveMonitoringPage() {
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card title="Service inventory" icon={Server}>
           {svc.error && <ErrorNote>{svc.error}</ErrorNote>}
           <div className="overflow-x-auto">

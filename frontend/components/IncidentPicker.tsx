@@ -28,7 +28,7 @@ export function IncidentPicker({
   if (data && !list.length) return <Card><Empty title={emptyTitle}>Run a simulation in the Failure Injection Lab to see Sentinel in action.</Empty></Card>;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
       <nav aria-label="Incidents" className="space-y-1.5 lg:sticky lg:top-20 lg:self-start">
         {list.map((i) => (
           <button key={i.id} onClick={() => router.replace(`${path}?id=${i.id}`, { scroll: false })}

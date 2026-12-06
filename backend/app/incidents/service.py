@@ -149,7 +149,10 @@ def serialize_diagnosis(d: Diagnosis | None) -> dict | None:
 
 
 def serialize_incident(db: Session, inc: Incident, full: bool = False) -> dict:
-    diag = latest_diagnosis(db, inc.id)
+    # One query for the diagnoses, so "diagnosis" is always the last of "diagnoses" in the same response. Two separate
+    # queries could straddle a new diagnosis being saved and return the old one next to a list that has the new one.
+    diags = db.scalars(select(Diagnosis).where(Diagnosis.incident_id == inc.id).order_by(Diagnosis.id)).all() if full else []
+    diag = (diags[-1] if diags else None) if full else latest_diagnosis(db, inc.id)
     out: dict[str, Any] = {
         "id": inc.id,
         "code": inc.code,
@@ -182,7 +185,6 @@ def serialize_incident(db: Session, inc: Incident, full: bool = False) -> dict:
     ).all()
     vers = db.scalars(select(Verification).where(Verification.incident_id == inc.id).order_by(Verification.id)).all()
     apps = db.scalars(select(Approval).where(Approval.incident_id == inc.id).order_by(Approval.id)).all()
-    diags = db.scalars(select(Diagnosis).where(Diagnosis.incident_id == inc.id).order_by(Diagnosis.id)).all()
     out.update(
         diagnosis=serialize_diagnosis(diag),
         diagnoses=[serialize_diagnosis(d) for d in diags],

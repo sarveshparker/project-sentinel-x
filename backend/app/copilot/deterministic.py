@@ -7,6 +7,7 @@ tool result and cites it. It never guesses: if a question is outside what the to
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 from app.impact.topology import NODES
@@ -19,6 +20,9 @@ ACTION_RE = re.compile(
     re.I,
 )
 INCIDENT_RE = re.compile(r"\bINC-?0*(\d{1,7})\b|\bincident\s*#?\s*(\d{1,7})\b", re.I)
+# "the latest (critical) incident": one incident, singular. "recent incidents" (plural) lists them instead.
+LATEST_RE = re.compile(r"\b(latest|last|most recent|newest|recent)\b(\s+\w+){0,2}\s+incident\b(?!s)", re.I)
+SEVERITY_RE = re.compile(r"\b(critical|high|medium|low)\b", re.I)
 
 CAN_NOT_ACT = (
     "I can only read data; I cannot restart, roll back, approve or change anything. "
@@ -37,8 +41,9 @@ def is_action_request(question: str) -> bool:
     return bool(ACTION_RE.search(question))
 
 
-def plan(question: str) -> list[tuple[str, dict[str, Any]]]:
-    """Which read-only tools to run for a question (deterministic keyword routing)."""
+def plan(question: str, latest_id: Callable[[str | None], int | None] | None = None) -> list[tuple[str, dict[str, Any]]]:
+    """Which read-only tools to run for a question (deterministic keyword routing). `latest_id(severity)` looks up the
+    newest incident (optionally of one severity) so "the latest critical incident" gets that incident's detail."""
     q = question.lower()
     calls: list[tuple[str, dict[str, Any]]] = []
 
@@ -49,19 +54,27 @@ def plan(question: str) -> list[tuple[str, dict[str, Any]]]:
     m = INCIDENT_RE.search(question)
     if m:
         add("get_incident", incident_id=int(m.group(1) or m.group(2)))
+    elif latest_id and LATEST_RE.search(question):
+        sev = SEVERITY_RE.search(question)
+        iid = latest_id(sev.group(1).lower() if sev else None)
+        if iid:
+            add("get_incident", incident_id=iid)
     for n in NODES:
         names = {n.id, n.id.replace("-", " "), n.label.lower()}
         if any(x in q for x in names) and n.id != "shopfront-api":
             add("get_component", component=n.id)
     component_asked = any(c[0] == "get_component" for c in calls)
     # A what-if about one component is answered by that component; the current-state analysis only when asked for.
-    if re.search(r"priorit|urgent|triage|which incident|most important|rank", q):
-        add("get_incident_priority", scope="all" if re.search(r"all|history|past|resolved", q) else "active")
+    unresolved = re.search(r"unresolved|not (yet )?resolved|remain|outstanding|still open|pending", q)
+    if re.search(r"priorit|urgent|triage|which incident|most important|rank|(investigate|look at|start with|handle|fix)"
+                 r" first|focus on", q):
+        add("get_incident_priority",
+            scope="all" if not unresolved and re.search(r"\ball\b|history|past|\bresolved\b", q) else "active")
     if re.search(r"origin|root cause|first|currently|right now|cascade", q) or (
             not component_asked and re.search(r"impact|depend|blast|affect|break|downstream|upstream", q)):
         add("get_impact_analysis")
     if re.search(r"predict|forecast|at risk|risk|early warning|going to (fail|break|crash)|will .*(fail|break|crash)"
-                 r"|run out|trend", q):
+                 r"|run out|trend|vulnerab|fragile|weakest|likely to fail|next to fail", q):
         add("get_predicted_risks", window=15)
     if re.search(r"similar|seen (this|it|that) before|happened before|before\?|last time|runbook|procedure|playbook"
                  r"|what (worked|fixed)|worked before|fixed (it|this|that) before|knowledge|past (fix|solution)", q):
@@ -69,6 +82,9 @@ def plan(question: str) -> list[tuple[str, dict[str, Any]]]:
             add("get_similar_incidents", incident_id=int(m.group(1) or m.group(2)))
         else:
             add("search_knowledge", query=question[:200])
+    if re.search(r"optimi[sz]|over-?provision|right-?siz|waste|wasting|idle|saving|cost|cheaper|too much (memory|cpu)"
+                 r"|resource|allocation|spend", q):
+        add("get_optimization", window=1440)
     if re.search(r"\blogs?\b|exception|stack ?trace|traceback", q):
         add("get_recent_logs", limit=25)
     if re.search(r"cpu|memory|latency|slow|error rate|metric|trend|spike|p95|throughput|load", q):
@@ -76,7 +92,7 @@ def plan(question: str) -> list[tuple[str, dict[str, Any]]]:
     if re.search(r"recover|restart|roll ?back|operation|verif|attempt|action", q):
         add("list_recovery_operations", limit=5)
     if re.search(r"incident|alert|outage|happen|history|resolved|open|active|mttr", q) and not m:
-        status = "active" if re.search(r"active|open|current|now|ongoing", q) else "all"
+        status = "active" if unresolved or re.search(r"active|open|current|now|ongoing", q) else "all"
         add("list_incidents", status=status, limit=8)
     if not calls or re.search(r"status|health|happening|going on|overview|summary|right now", q):
         calls.insert(0, ("get_system_status", {}))
@@ -240,6 +256,22 @@ def _knowledge_patterns(d: dict, ref: str) -> list[str]:
     return out
 
 
+def _optimization(d: dict, ref: str) -> list[str]:
+    out = [f"{d['disclaimer']} [{ref}]"]
+    if d["findings"]:
+        out.append(f"Over the last {d['window']} [{ref}]:")
+        for f in d["findings"][:5]:
+            sav = f["estimated_savings"] or {}
+            est = (f" Estimated: {sav['memory_mb']} MB." if sav.get("memory_mb") else
+                   f" Estimated: {sav['memory_mb_hours']} MB-hours." if sav.get("memory_mb_hours") else "")
+            out.append(f"- {f['title']}. {f['recommendation']}{est} Risk: {f['risks'][0]} [{ref}]")
+    else:
+        out.append(f"No optimisation finding over the last {d['window']} [{ref}].")
+        out += [f"- {c} [{ref}]" for c in d["no_finding"][:4]]
+    out.append(f"Verified savings: {d['verified']['memory_mb']} MB. {d['verified']['note']} {d['pricing']} [{ref}]")
+    return out
+
+
 def _knowledge_similar(d: dict, ref: str) -> list[str]:
     out = [f"{d['caveat']} [{ref}]"]
     if d["similar"]:
@@ -257,7 +289,7 @@ def _knowledge_similar(d: dict, ref: str) -> list[str]:
 WRITERS = {"status": _status, "incidents": _incidents, "incident": _incident, "logs": _logs, "metrics": _metrics,
            "operations": _operations, "impact": _impact, "component": _component,
            "priority": _priority, "predictions": _predictions,
-           "knowledge_search": _knowledge_search, "knowledge_patterns": _knowledge_patterns, "knowledge_similar": _knowledge_similar}
+           "knowledge_search": _knowledge_search, "optimization": _optimization, "knowledge_patterns": _knowledge_patterns, "knowledge_similar": _knowledge_similar}
 
 
 def compose(question: str, items: list[dict], errors: list[str]) -> str:

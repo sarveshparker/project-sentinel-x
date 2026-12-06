@@ -293,6 +293,32 @@ def test_SX020_new_correlated_signal_refreshes_the_diagnosis(client):
     assert d["diagnosis"]["root_cause_category"] == "memory_exhaustion"
 
 
+def test_SX020b_incident_detail_takes_its_diagnosis_from_the_same_read_as_the_list(client, monkeypatch):
+    """Phase 11: SX020 failed about 1 run in 8. One response read the latest diagnosis and the list in two queries, so
+    a diagnosis saved in between gave an old "diagnosis" next to a "diagnoses" list that already had the new one."""
+    from app.database.models import Diagnosis as DiagnosisRow, Incident
+    from app.incidents import service as incidents
+
+    with unit_of_work() as db:
+        inc = Incident(title="t", service="shopfront-api", severity="high", status="awaiting_approval")
+        db.add(inc)
+        db.flush()
+        for run, cat in ((1, "unknown"), (2, "memory_exhaustion")):
+            db.add(DiagnosisRow(incident_id=inc.id, run=run, engine="rule-based",
+                                payload={"root_cause_category": cat, "recommended_action": "restart_container"}))
+        iid = inc.id
+
+    def second_query(*_a, **_k):
+        raise AssertionError("the full view must not read the latest diagnosis separately")
+
+    monkeypatch.setattr(incidents, "latest_diagnosis", second_query)
+    with unit_of_work() as db:
+        out = incidents.serialize_incident(db, db.get(Incident, iid), full=True)
+    assert out["diagnosis"] == out["diagnoses"][-1]
+    assert out["diagnosis"]["root_cause_category"] == "memory_exhaustion"
+    assert out["recommended_action"] == "restart_container"
+
+
 def test_SX021_verification_labels_state_the_criterion_actually_applied():
     from types import SimpleNamespace
 

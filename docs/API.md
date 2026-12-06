@@ -56,6 +56,7 @@ Errors are JSON: `{"detail": "<message>"}`.
 | GET | `/api/knowledge/search?q=&limit=` | public | Keyword search over stored incidents (title, service, category, root cause, diagnosis summary, signals, actions, verification results) and the runbooks; each hit has `score` and the `matched` words. `INC-0005` matches that incident exactly. `422` for an empty or over-200-character `q` |
 | GET | `/api/knowledge/similar/{id}` | public | The most `similar` incidents (score 0–100 with its four factors), the `runbook` for this incident's category, and `suggestions`: past verified actions plus runbook actions, each with `state` (`eligible`, `caution`, `blocked`, `manual`, `not_needed`) and the `checks` behind it. Never creates an approval or job. `404` unknown id |
 | GET | `/api/knowledge/runbooks`, `/api/knowledge/runbooks/{category}` | public | The versioned recovery procedures, one per failure category. `404` for an unknown category |
+| GET | `/api/optimize?window=` | public | Read-only resource review over `window` minutes (60, 1440 or 10080; anything else is `422`). Per service: usage, the memory `allocation` and where it came from; `findings` (`overprovisioned_memory`, `excessive_usage`, `repeated_cpu_spikes`, `memory_released_by_restart`, `idle_demo_service`), each with evidence, a manual recommendation, `estimated_savings` and risks; `checks` that ran without a finding; `estimated` and `verified` totals kept apart; `pricing`; `method` |
 | GET | `/api/incidents/{id}/replay/audit` | operator | Audit rows that reference this incident or its operations (approve, recover, dispatch, execute…). Rows whose actor is an IP address are never included |
 | POST | `/api/deployments` | operator | **Demo control.** `{"version": "v1"\|"v2", "note"?}` queues `deploy_version` for the agent. `409` while any operation is in flight, while an incident is active on the service, when the running version is unknown, or when that version already runs. Audited |
 
@@ -77,6 +78,14 @@ are read against the allowlist, the incident's status, the latest diagnosis (app
 propose), the rollback target, earlier failed attempts on the same incident, the failure category and release of the
 past successes, and the agent. `eligible` means the approval workflow would accept the action now; it still needs an
 operator's approval. Runbooks live in `backend/app/knowledge/runbooks.py` and contain no commands.
+
+Optimize: read-only; it never changes an allocation, stops a service or writes to the database. Recommendations are
+manual steps. Estimated savings are what a recommendation would free if applied and usage stayed the same; only memory
+allocation recommendations count towards the estimated total. Verified savings are allocation decreases Sentinel has
+actually observed in telemetry, followed by at least 60 minutes at the new size with no memory incident and a peak
+under the memory threshold. The demo app's memory allocation is its reported budget; the control plane's is only known
+if `CONTROL_PLANE_MEMORY_MB` is set. No CPU allocation is reported, so no CPU resize is estimated. Money appears only
+when `OPTIMIZE_PRICE_PER_GB_MONTH` (and optionally `OPTIMIZE_CURRENCY`, default USD) is set.
 
 Replay metrics: samples are deleted after `SAMPLE_RETENTION_MINUTES` (120). Before that happens, the monitor copies each
 incident's window into `incident_metric_archive` (worst value per bucket, at most 300 points). Incidents from before

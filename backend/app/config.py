@@ -27,6 +27,15 @@ def _list(name: str, default: str) -> list[str]:
     return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
 
 
+def _opt_float(name: str) -> float | None:
+    """A positive number from the environment, or None when unset, empty or invalid."""
+    try:
+        v = float(os.getenv(name, "").strip())
+    except ValueError:
+        return None
+    return v if v > 0 and v == v and v != float("inf") else None
+
+
 @dataclass
 class Settings:
     environment: str = os.getenv("ENVIRONMENT", "development")
@@ -58,6 +67,12 @@ class Settings:
     copilot_timeout_s: float = float(os.getenv("COPILOT_TIMEOUT_S", "60"))
     # Cost guard: at most this many Claude-backed answers per UTC day (in memory, per process); then deterministic.
     copilot_daily_llm_limit: int = int(os.getenv("COPILOT_DAILY_LLM_LIMIT", "100"))
+
+    # Optimize (FIXORA phase 10). All optional: without them Sentinel shows no money figures and no control-plane
+    # allocation, rather than guessing. Prices are what YOU pay; Sentinel never looks them up.
+    control_plane_memory_mb: float | None = _opt_float("CONTROL_PLANE_MEMORY_MB")
+    optimize_price_gb_month: float | None = _opt_float("OPTIMIZE_PRICE_PER_GB_MONTH")
+    optimize_currency: str = (os.getenv("OPTIMIZE_CURRENCY") or "USD").strip()[:8]
 
     # --- the single service Sentinel is authorised to recover
     demo_service: str = os.getenv("DEMO_SERVICE", "shopfront-api")

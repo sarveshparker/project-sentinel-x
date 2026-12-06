@@ -767,3 +767,91 @@ export interface KnowledgeOverview {
   not_searched: number;
   method: KnowledgeMethod;
 }
+
+// ---------------------------------------------------------------- optimisation (phase 10)
+export interface Money {
+  amount: number;
+  currency: string;
+  per: string;
+}
+
+export type FindingKind =
+  | "overprovisioned_memory"
+  | "excessive_usage"
+  | "repeated_cpu_spikes"
+  | "memory_released_by_restart"
+  | "idle_demo_service";
+
+export interface EstimatedSavings {
+  memory_mb?: number;
+  memory_mb_hours?: number;
+  cpu_core_minutes?: number;
+  money: Money | null;
+  counts_toward_total: boolean;
+  basis: string;
+}
+
+export interface OptimizationFinding {
+  kind: FindingKind;
+  service: string;
+  impact: "saving" | "risk" | "efficiency";
+  title: string;
+  evidence: string[];
+  recommendation: string;
+  estimated_savings: EstimatedSavings | null;
+  risks: string[];
+  links: { label: string; href: string }[];
+}
+
+export interface OptimizationCheck {
+  service: string;
+  kind: FindingKind | "all";
+  outcome: "not_enough_data" | "unknown" | "no_finding";
+  detail: string;
+}
+
+export interface ServiceUsage {
+  service: string;
+  minutes: number;
+  coverage: number;
+  span_hours: number;
+  first: string | null;
+  last: string | null;
+  cpu: { avg: number; p95: number; max: number } | null;
+  memory_mb: { avg: number; p95: number; max: number } | null;
+  allocation: { memory_mb: number | null; source: string };
+  cpu_allocation: { cores: number | null; note: string };
+  memory_share_of_allocation: number | null;
+}
+
+export interface VerifiedSaving {
+  service: string;
+  from_mb: number;
+  to_mb: number;
+  saved_mb: number;
+  at: string;
+  minutes_measured: number;
+  peak_memory_percent: number | null;
+  memory_incidents: string[];
+  status: "verified" | "measuring" | "not_verified";
+  money: Money | null;
+}
+
+export interface Optimization {
+  computed_at: string;
+  window_min: number;
+  windows: Record<string, string>;
+  services: ServiceUsage[];
+  findings: OptimizationFinding[];
+  checks: OptimizationCheck[];
+  estimated: { memory_mb: number; money: Money | null; note: string };
+  verified: { items: VerifiedSaving[]; memory_mb: number; money: Money | null; note: string };
+  pricing: { configured: boolean; price_gb_month: number | null; currency: string; note: string };
+  thresholds: { cpu_percent: number; memory_percent: number };
+  method: {
+    rules: { kind: FindingKind; label: string; rule: string }[];
+    estimated: string;
+    verified: string;
+    disclaimer: string;
+  };
+}

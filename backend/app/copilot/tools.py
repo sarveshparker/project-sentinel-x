@@ -298,6 +298,28 @@ def similar_incidents(db: Session, args: dict) -> list[Found]:
     }, untrusted=True)]
 
 
+def optimization(db: Session, args: dict) -> list[Found]:
+    from app.optimize.service import optimize
+
+    window = args.get("window", 1440)
+    if window not in (60, 1440, 10080) or isinstance(window, bool):
+        raise ToolInputError("window must be 60, 1440 or 10080")
+    o = optimize(db, window)
+    return [Found("optimization", f"Resource optimisation (last {o['windows'][window]})", "/optimize", {
+        "window": o["windows"][window], "disclaimer": o["method"]["disclaimer"],
+        "services": [{"service": s["service"], "minutes_of_data": s["minutes"], "cpu_percent": s["cpu"],
+                      "memory_mb": s["memory_mb"], "memory_allocation_mb": s["allocation"]["memory_mb"],
+                      "allocation_source": s["allocation"]["source"]} for s in o["services"]],
+        "findings": [{"kind": f["kind"], "title": f["title"], "evidence": f["evidence"],
+                      "recommendation": f["recommendation"], "estimated_savings": f["estimated_savings"],
+                      "risks": f["risks"]} for f in o["findings"]],
+        "no_finding": [f"{c['service']} {c['kind']}: {c['detail']}" for c in o["checks"]][:12],
+        "estimated_total": o["estimated"], "verified": {"memory_mb": o["verified"]["memory_mb"],
+                                                        "note": o["verified"]["note"]},
+        "pricing": o["pricing"]["note"],
+    })]
+
+
 TOOLS: dict[str, Tool] = {t.name: t for t in (
     Tool("get_system_status", "Current overall health, the monitored service's latest metrics and status, agent "
          "connection, incident counts and detection thresholds.", {}, system_status),
@@ -337,6 +359,12 @@ TOOLS: dict[str, Tool] = {t.name: t for t in (
          "verified for them, and suggested actions, each re-checked against current conditions and recovery policy "
          "(eligible, caution, blocked, manual). A past success is evidence, not proof that an action is safe now.", {
         "incident_id": {"type": "integer", "description": "Numeric incident id."}}, similar_incidents, ["incident_id"]),
+    Tool("get_optimization", "Read-only resource review: CPU and memory use against the allocation, over-provisioned "
+         "memory, excessive usage, repeated CPU spikes, memory only released by restarts, idle demo service. ESTIMATED "
+         "savings are kept apart from VERIFIED savings; money only when a price is configured. Sentinel never changes "
+         "infrastructure.", {
+        "window": {"type": "integer", "enum": [60, 1440, 10080], "description": "Window in minutes."}},
+         optimization, ["window"]),
 )}
 
 

@@ -52,7 +52,10 @@ Rules:
    proof that the same action is safe now: report each suggestion with its current check result (eligible, caution,
    blocked, manual) and its reasons, count only verified recoveries as successes, and say that any action still needs
    an operator's approval.
-8. Be concise and plain-spoken: a short answer first, then the supporting facts. Use at most about 180 words unless
+8. Resource advice comes from get_optimization. Always say whether a saving is estimated or verified, never present
+   an estimate as achieved, give money only when the tool gives it, and never say Sentinel will change an allocation:
+   a person applies any change.
+9. Be concise and plain-spoken: a short answer first, then the supporting facts. Use at most about 180 words unless
    the user asks for detail. Use short bullet lists for several items."""
 
 

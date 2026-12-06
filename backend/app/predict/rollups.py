@@ -25,9 +25,23 @@ def floor_minute(dt: datetime) -> datetime:
     return dt.replace(second=0, microsecond=0)
 
 
+# Also kept (FIXORA phase 10): memory in MB, and the memory the percentage is measured against
+# (memory_mb * 100 / memory_percent: the demo app's memory budget), so Optimize can compare usage with the allocation
+# and notice when the allocation changes.
+EXTRA = ("uptime_s", "memory_mb", "request_rate", "memory_reference_mb")
+
+
+def _reference_mb(d: dict) -> float | None:
+    mb, pct = d.get("memory_mb"), d.get("memory_percent")
+    if isinstance(mb, (int, float)) and isinstance(pct, (int, float)) and pct >= 0.5:
+        return round(mb * 100 / pct, 1)
+    return None
+
+
 def summarise(rows: list[dict]) -> dict[str, dict[str, float]]:
     out: dict[str, dict[str, float]] = {}
-    for m in (*METRICS, "uptime_s"):  # uptime lets trend analysis see restarts (it goes down)
+    rows = [{**d, "memory_reference_mb": _reference_mb(d)} for d in rows]
+    for m in (*METRICS, *EXTRA):  # uptime lets trend analysis see restarts (it goes down)
         vals = [float(d[m]) for d in rows if isinstance(d.get(m), (int, float))]
         if vals:
             out[m] = {"min": min(vals), "avg": round(sum(vals) / len(vals), 4), "max": max(vals),

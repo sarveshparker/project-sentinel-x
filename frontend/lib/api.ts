@@ -16,6 +16,7 @@ import type {
   KnowledgeSimilar,
   MetricsSnapshot,
   Operation,
+  Optimization,
   Predictions,
   PriorityQueue,
   Replay,
@@ -114,6 +115,7 @@ export const api = {
     request<KnowledgeSearch>(`/api/knowledge/search?q=${encodeURIComponent(q)}&limit=${limit}`),
   knowledgeSimilar: (id: number) => request<KnowledgeSimilar>(`/api/knowledge/similar/${id}`),
   runbooks: () => request<{ version: string; runbooks: Runbook[] }>("/api/knowledge/runbooks"),
+  optimize: (window = 1440) => request<Optimization>(`/api/optimize?window=${window}`),
   deployments: (limit = 20) => request<DeploymentsOverview>(`/api/deployments?limit=${limit}`),
   copilotStatus: () => request<CopilotStatus>("/api/copilot/status"),
   copilotConversation: (id: string) =>

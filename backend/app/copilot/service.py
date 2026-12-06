@@ -18,7 +18,7 @@ from app.copilot.claude import CopilotLLMError
 from app.copilot.claude import answer as claude_answer
 from app.copilot.tools import ToolInputError, run_tool
 from app.database import unit_of_work
-from app.database.models import CopilotConversation, CopilotMessage
+from app.database.models import CopilotConversation, CopilotMessage, Incident
 from app.incidents.service import iso, now
 
 log = logging.getLogger("sentinel.copilot")
@@ -38,6 +38,7 @@ SUGGESTIONS = [
     "What breaks if the payments provider goes down?",
     "Is any service trending towards a problem?",
     "What has fixed incidents like these before?",
+    "Are we wasting any resources?",
     "Show recent errors in the logs",
     "Which recovery actions ran recently, and did they work?",
 ]
@@ -90,7 +91,11 @@ def status() -> dict[str, Any]:
 # ---------------------------------------------------------------- evidence for the deterministic engine
 def _collect(db: Session, question: str) -> tuple[list[dict], list[dict], list[str]]:
     items, calls, errors = [], [], []
-    for name, args in deterministic.plan(question):
+    def latest_id(severity: str | None) -> int | None:
+        q = select(Incident.id).order_by(Incident.detected_at.desc(), Incident.id.desc()).limit(1)
+        return db.scalar(q.where(Incident.severity == severity) if severity else q)
+
+    for name, args in deterministic.plan(question, latest_id):
         call = {"name": name, "args": args, "ok": False}
         calls.append(call)
         try:

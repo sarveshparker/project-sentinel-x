@@ -16,7 +16,8 @@ from tests.conftest import push, sample
 
 READ_ONLY_TOOLS = {"get_system_status", "list_incidents", "get_incident", "get_recent_logs", "get_metric_history",
                    "list_recovery_operations", "get_impact_analysis", "get_component", "get_incident_priority",
-                   "get_predicted_risks", "search_knowledge", "get_similar_incidents"}
+                   "get_predicted_risks", "search_knowledge", "get_similar_incidents",
+                   "get_optimization"}
 
 
 def resp(stop_reason, *content, model="claude-opus-5-5"):
@@ -148,6 +149,34 @@ def test_what_if_routes_to_the_component_only():
     assert plan("What breaks if the payments provider goes down?") == [("get_component", {"component": "payments-provider"})]
     assert plan("What is happening right now?")[0] == ("get_system_status", {})
     assert plan("hello")[0] == ("get_system_status", {})  # nothing matched → overview, never a guess
+
+
+def test_brief_questions_route_to_the_right_tools():
+    """Phase 11 regression: questions from the brief that were answered from the wrong data."""
+    from app.copilot.deterministic import plan
+    names = lambda q, **kw: [n for n, _ in plan(q, **kw)]  # noqa: E731
+    # "unresolved" contains "resolved": it must still mean the active incidents only
+    calls = plan("Which incidents remain unresolved?")
+    assert ("get_incident_priority", {"scope": "active"}) in calls and ("list_incidents", {"status": "active", "limit": 8}) in calls
+    assert ("get_incident_priority", {"scope": "all"}) in plan("Rank all resolved incidents")
+    assert "get_incident_priority" in names("What should I investigate first?")
+    assert "get_predicted_risks" in names("Which services are most vulnerable?")
+    # "the latest critical incident" gets that incident's detail; "recent incidents" (plural) does not
+    asked = []
+    lookup = lambda sev: asked.append(sev) or 7  # noqa: E731
+    assert plan("What caused the latest critical incident?", lookup)[0] == ("get_incident", {"incident_id": 7})
+    assert asked == ["critical"]
+    assert "get_incident" not in names("Show recent incidents", latest_id=lookup)
+    assert "get_incident" not in names("What caused the latest critical incident?", latest_id=lambda sev: None)
+
+
+def test_latest_critical_incident_is_explained_from_its_record(cp):
+    with unit_of_work() as db:
+        db.add(Incident(title="Elevated error rate", service="shopfront-api", severity="critical", status="recovered",
+                        root_cause="Invalid payments provider URL in the runtime config", root_cause_category="configuration_fault"))
+        db.add(Incident(title="Memory pressure", service="shopfront-api", severity="high", status="recovered"))
+    m = ask(cp, "What caused the latest critical incident?")["message"]
+    assert "Elevated error rate" in m["content"] and "Invalid payments provider URL" in m["content"]
 
 
 # ---------------------------------------------------------------- Claude engine (fake client)
