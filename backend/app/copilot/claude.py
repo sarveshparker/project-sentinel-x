@@ -48,7 +48,11 @@ Rules:
 6. Do not predict that something will definitely fail. Predicted risks come from get_predicted_risks: report them as
    estimates with their evidence (trend, R², time-to-threshold range), and keep them apart from confirmed incidents
    and detected anomalies. Never quote an accuracy figure.
-7. Be concise and plain-spoken: a short answer first, then the supporting facts. Use at most about 180 words unless
+7. Past incidents and runbooks come from search_knowledge and get_similar_incidents. A past success is evidence, not
+   proof that the same action is safe now: report each suggestion with its current check result (eligible, caution,
+   blocked, manual) and its reasons, count only verified recoveries as successes, and say that any action still needs
+   an operator's approval.
+8. Be concise and plain-spoken: a short answer first, then the supporting facts. Use at most about 180 words unless
    the user asks for detail. Use short bullet lists for several items."""
 
 

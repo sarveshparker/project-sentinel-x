@@ -621,3 +621,149 @@ export interface Predictions {
   services: ServiceRisk[];
   early_warnings: TimelineEvent[];
 }
+
+// ---------------------------------------------------------------- knowledge (FIXORA phase 9)
+export interface KnowledgeAttempt {
+  operation_id: number;
+  action: string;
+  action_label: string;
+  status: string;
+  executed: boolean;
+  verification: "passed" | "failed" | "running" | null;
+  reason: string | null;
+  at: string | null;
+  version: string | null;
+}
+
+export interface KnowledgeRecord {
+  id: number;
+  code: string;
+  title: string;
+  service: string;
+  severity: string;
+  status: string;
+  detected_at: string;
+  resolved_at: string | null;
+  duration_s: number | null;
+  category: string | null;
+  category_label: string;
+  root_cause: string | null;
+  summary: string | null;
+  diagnosis: { engine: string; recommended_action: string | null; confidence: number | null } | null;
+  signals: string[];
+  signal_labels: string[];
+  signal_messages: string[];
+  attempts: KnowledgeAttempt[];
+  outcome: "verified_recovery" | "auto_resolved" | "active" | string;
+  outcome_label: string;
+  verified_action: string | null;
+}
+
+export interface SimilarityFactor { label: string; max: number; points: number; reason: string }
+export type SimilarityLevel = "strong" | "partial" | "weak";
+export interface SimilarRecord extends KnowledgeRecord {
+  similarity: { score: number; level: SimilarityLevel; factors: SimilarityFactor[] };
+  earlier: boolean;
+}
+
+export type SuggestionState = "eligible" | "caution" | "blocked" | "manual" | "not_needed";
+export interface SuggestionCheck { name: string; result: "pass" | "fail" | "warn" | "info"; detail: string }
+export interface SuggestionEvidence {
+  incident_id: number;
+  code: string;
+  similarity: number;
+  category: string | null;
+  version: string | null;
+  reason: string | null;
+  at: string | null;
+}
+export interface Suggestion {
+  action: string;
+  label: string;
+  executable: boolean;
+  state: SuggestionState;
+  state_label: string;
+  checks: SuggestionCheck[];
+  verified: SuggestionEvidence[];
+  failed: SuggestionEvidence[];
+  evidence: string;
+  runbook: { category: string; when: string; why: string } | null;
+  support: number;
+}
+
+export interface Runbook {
+  category: string;
+  version: string;
+  title: string;
+  symptoms: string[];
+  checks: string[];
+  actions: { action: string; when: string; why: string }[];
+  verification: string[];
+  cautions: string[];
+}
+
+export interface KnowledgeMethod {
+  search: string;
+  similarity: { label: string; max: number; rule: string }[];
+  levels: Record<SimilarityLevel, number>;
+  success: string;
+  validation: string[];
+  caveat: string;
+}
+
+export interface KnowledgeSimilar {
+  computed_at: string;
+  incident: KnowledgeRecord;
+  similar: SimilarRecord[];
+  suggestions: Suggestion[];
+  runbook: Runbook | null;
+  searched: number;
+  method: KnowledgeMethod;
+}
+
+export interface KnowledgeSearch {
+  query: string;
+  terms: string[];
+  incident_codes: number[];
+  incidents: (KnowledgeRecord & { score: number; matched: string[] })[];
+  incident_total: number;
+  runbooks: { category: string; title: string; version: string; symptoms: string[]; score: number; matched: string[] }[];
+  searched: number;
+  method: string;
+}
+
+export interface FailurePattern {
+  category: string;
+  label: string;
+  count: number;
+  last_7_days: number;
+  repeated: boolean;
+  last_seen: string;
+  last_code: string;
+  last_id: number;
+  services: string[];
+  signal_patterns: { signals: string[]; count: number }[];
+  outcomes: Record<string, number>;
+  actions: { action: string; label: string; verified: number; failed: number }[];
+  median_recovery_s: number | null;
+  has_runbook: boolean;
+}
+
+export interface KnowledgeOverview {
+  computed_at: string;
+  totals: {
+    incidents: number;
+    verified_recoveries: number;
+    auto_resolved: number;
+    active: number;
+    actions_run: number;
+    verification_passed: number;
+    verification_failed: number;
+  };
+  patterns: FailurePattern[];
+  runbooks: { category: string; title: string; symptoms: string[]; actions: string[] }[];
+  runbook_version: string;
+  searched: number;
+  not_searched: number;
+  method: KnowledgeMethod;
+}

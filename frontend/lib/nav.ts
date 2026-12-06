@@ -13,6 +13,7 @@ export const NAV = [
   { href: "/predict", label: "Predict", group: "advanced" },
   { href: "/priority", label: "Priority", group: "advanced" },
   { href: "/replay", label: "Replay", group: "advanced" },
+  { href: "/knowledge", label: "Knowledge", group: "advanced" },
   { href: "/settings", label: "Settings", group: "system" },
 ] as const;
 

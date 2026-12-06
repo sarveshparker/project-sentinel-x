@@ -5,6 +5,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   ArrowRight,
+  BookMarked,
   Brain,
   FlaskConical,
   History,
@@ -45,6 +46,7 @@ const ICON: Record<(typeof NAV)[number]["href"], LucideIcon> = {
   "/predict": TrendingUp,
   "/priority": ListOrdered,
   "/replay": ListVideo,
+  "/knowledge": BookMarked,
   "/settings": Settings,
 };
 

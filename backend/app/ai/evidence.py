@@ -15,9 +15,9 @@ from sqlalchemy.orm import Session
 
 from app.anomaly.detector import METRICS, detector, fmt
 from app.database import aware
-from app.database.models import Diagnosis, Incident, MetricSample, RecoveryOperation, Verification
+from app.database.models import Incident, MetricSample, RecoveryOperation, Verification
 from app.deployments import service as deployments
-from app.incidents.service import TERMINAL_STATUSES, get_thresholds
+from app.incidents.service import get_thresholds
 from app.monitoring.store import live
 
 LOG_LEVEL = re.compile(r"\b(DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL)\b")
@@ -201,25 +201,26 @@ def build_bundle(db: Session, inc: Incident) -> EvidenceBundle:
                    action=op.action, verification=outcome, executed=executed)
     f["attempts"] = attempts
 
-    # ---- operational knowledge base: similar past incidents
-    past = db.scalars(
-        select(Incident)
-        .where(Incident.service == inc.service, Incident.id != inc.id, Incident.status.in_(TERMINAL_STATUSES))
-        .order_by(Incident.id.desc()).limit(5)
-    ).all()
+    # ---- operational knowledge (FIXORA phase 9): the most similar EARLIER incidents and what was verified for them.
+    # Only a passed verification counts as a success. A past outcome is context, not proof the action is safe now.
+    from app.knowledge.service import history_for_investigation
+
     f["history"] = []
-    for p in past:
-        d = db.scalars(select(Diagnosis).where(Diagnosis.incident_id == p.id).order_by(Diagnosis.id.desc())).first()
-        okop = db.scalars(
-            select(RecoveryOperation).where(RecoveryOperation.incident_id == p.id, RecoveryOperation.status == "succeeded")
-            .order_by(RecoveryOperation.id.desc())
-        ).first()
-        rec = {"incident": p.code, "category": p.root_cause_category, "status": p.status,
-               "action": okop.action if okop else None, "duration_s": p.recovery_duration_s}
+    for p in history_for_investigation(db, inc):
+        sim = p["similarity"]
+        tried = [a for a in p["attempts"] if a["executed"]]
+        rec = {"incident": p["code"], "category": p["category"], "status": p["status"],
+               "action": p["verified_action"], "duration_s": p["duration_s"], "similarity": sim["score"],
+               "failed_actions": sorted({a["action"] for a in tried if a["verification"] == "failed"})}
         f["history"].append(rec)
-        bundle.add("history", f"Past incident {p.code}",
-                   f"{p.code} '{p.title}': category {p.root_cause_category or 'unknown'}, outcome {p.status}"
-                   + (f" after {okop.action}" if okop else "")
-                   + (f" in {p.recovery_duration_s:.0f}s" if p.recovery_duration_s else "")
-                   + (f"; diagnosed by {d.engine}" if d else ""), **rec)
+        why = "; ".join(f"{x['label'].lower()}: {x['reason']}" for x in sim["factors"] if x["points"])
+        bundle.add("history", f"Past incident {p['code']} (similarity {sim['score']}/100)",
+                   f"{p['code']} '{p['title']}' on {p['service']}: category {p['category'] or 'unknown'}; "
+                   f"{p['outcome_label']}"
+                   + (f" in {p['duration_s']:.0f}s" if p["duration_s"] else "")
+                   + "".join(f"; {a['action']} ran, verification {a['verification'] or 'not recorded'}" for a in tried)
+                   + f". Similar because {why or 'of weak overlap'}"
+                   + ("" if inc.root_cause_category else
+                      " (scored before this incident was diagnosed, so the failure category is not compared yet)")
+                   + ". A past outcome is not proof that the same action is right or safe now.", **rec)
     return bundle

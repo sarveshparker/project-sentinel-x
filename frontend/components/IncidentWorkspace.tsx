@@ -13,6 +13,7 @@ import {
   RecoveryPanel,
   VerificationPanel,
 } from "./incident";
+import { KnowledgePanel } from "./KnowledgePanel";
 import { Lifecycle } from "./Lifecycle";
 import { Timeline } from "./Timeline";
 import { Card, ErrorNote, Skeleton } from "./ui";
@@ -41,6 +42,7 @@ export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "f
           <div className="space-y-6">
             <EvaluationPanel inc={i} />
             {view === "full" && <RecoveryPanel inc={i} onChange={refresh} />}
+            {view === "full" && <KnowledgePanel id={i.id} />}
             <DiagnosisHistory inc={i} />
           </div>
         </div>
@@ -50,6 +52,7 @@ export function IncidentWorkspace({ id, view = "full" }: { id: number; view?: "f
         <div className="grid gap-6 xl:grid-cols-2">
           <RecoveryPanel inc={i} onChange={refresh} />
           <DiagnosisPanel inc={i} />
+          <KnowledgePanel id={i.id} />
         </div>
       )}
 

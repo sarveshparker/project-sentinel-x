@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Callable
+from urllib.parse import quote
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -243,6 +244,60 @@ def predicted_risks(db: Session, args: dict) -> list[Found]:
     })]
 
 
+def knowledge_search(db: Session, args: dict) -> list[Found]:
+    from app.knowledge.service import search
+
+    q = args.get("query")
+    if not isinstance(q, str) or not q.strip() or len(q) > 200:
+        raise ToolInputError("query must be 1 to 200 characters")
+    r = search(db, q, 8)
+    if not r["terms"] and not r["incident_codes"]:  # nothing specific to look for: what has worked, per category
+        from app.knowledge.service import overview
+        o = overview(db)
+        return [Found("knowledge_patterns", "Failure patterns", "/knowledge", {
+            "incidents": o["totals"]["incidents"], "verified_recoveries": o["totals"]["verified_recoveries"],
+            "patterns": [{"category": p["label"], "count": p["count"], "last": p["last_code"],
+                          "actions": [f"{a['action']}: verified {a['verified']}, failed {a['failed']}"
+                                      for a in p["actions"]]} for p in o["patterns"][:6]],
+            "note": "Only a passed verification counts as a successful recovery.",
+        })]
+    return [Found("knowledge_search", f"Knowledge search: {clean(q, 60)}", f"/knowledge?q={quote(q[:200])}", {
+        "query": clean(q, 200), "matches": r["incident_total"], "searched": r["searched"],
+        "incidents": [{"code": h["code"], "title": clean(h["title"], 160), "category": h["category"],
+                       "outcome": h["outcome_label"], "root_cause": clean(h["root_cause"], 240),
+                       "matched_words": h["matched"],
+                       "actions": [f"{a['action']}: verification {a['verification'] or 'not recorded'}"
+                                   for a in h["attempts"] if a["executed"]]} for h in r["incidents"][:6]],
+        "runbooks": [{"category": rb["category"], "title": rb["title"]} for rb in r["runbooks"][:3]],
+        "note": "Only a passed verification counts as a successful recovery.",
+    }, untrusted=True)]
+
+
+def similar_incidents(db: Session, args: dict) -> list[Found]:
+    from app.knowledge.service import METHOD, similar_view
+
+    inc_id = args.get("incident_id")
+    if not isinstance(inc_id, int) or isinstance(inc_id, bool) or inc_id < 1:
+        raise ToolInputError("incident_id must be a positive integer")
+    inc = db.get(Incident, inc_id)
+    if inc is None:
+        raise ToolInputError(f"incident {inc_id} does not exist")
+    v = similar_view(db, inc)
+    return [Found("knowledge_similar", f"Similar to {inc.code}", f"/knowledge?id={inc.id}", {
+        "incident": inc.code, "status": inc.status, "category": v["incident"]["category"],
+        "caveat": METHOD["caveat"],
+        "similar": [{"code": s["code"], "score": s["similarity"]["score"], "level": s["similarity"]["level"],
+                     "why": [f"{f['label']} {f['points']}/{f['max']}: {clean(f['reason'], 120)}"
+                             for f in s["similarity"]["factors"]],
+                     "outcome": s["outcome_label"], "category": s["category"]} for s in v["similar"]],
+        "suggestions": [{"action": g["action"], "state": g["state"], "state_label": g["state_label"],
+                         "evidence": g["evidence"],
+                         "checks": [f"{c['result']}: {c['name']}: {clean(c['detail'], 200)}" for c in g["checks"]]}
+                        for g in v["suggestions"]],
+        "runbook": v["runbook"]["title"] if v["runbook"] else None,
+    }, untrusted=True)]
+
+
 TOOLS: dict[str, Tool] = {t.name: t for t in (
     Tool("get_system_status", "Current overall health, the monitored service's latest metrics and status, agent "
          "connection, incident counts and detection thresholds.", {}, system_status),
@@ -275,6 +330,13 @@ TOOLS: dict[str, Tool] = {t.name: t for t in (
          "time-to-threshold estimate only when statistically defensible. Estimates, never certainties.", {
         "window": {"type": "integer", "enum": [15, 60], "description": "Look-back window in minutes."}},
          predicted_risks, ["window"]),
+    Tool("search_knowledge", "Search past incidents (titles, root causes, diagnoses, signals, recovery actions and "
+         "verification results) and the runbooks by keywords. Only a passed verification counts as a success.", {
+        "query": {"type": "string", "description": "Keywords, 1 to 200 characters."}}, knowledge_search, ["query"]),
+    Tool("get_similar_incidents", "Incidents most similar to one incident (score 0-100 with reasons), what was "
+         "verified for them, and suggested actions, each re-checked against current conditions and recovery policy "
+         "(eligible, caution, blocked, manual). A past success is evidence, not proof that an action is safe now.", {
+        "incident_id": {"type": "integer", "description": "Numeric incident id."}}, similar_incidents, ["incident_id"]),
 )}
 
 

@@ -209,3 +209,45 @@ def incident_replay_audit(incident_id: int, actor: str = Depends(require_operato
     """Audit-log rows about this incident and its recovery operations. Operator only, like the full audit log."""
     from app.replay.service import audit_for
     return {"incident_id": incident_id, "entries": audit_for(db, _incident_or_404(db, incident_id))}
+
+
+# ================================================================ knowledge (phase 9)
+@router.get("/knowledge")
+def knowledge_overview(db: Session = Depends(get_db)):
+    """Failure patterns per category (counts, signals, verified and failed actions, recovery time), totals, the
+    runbook list and the method. Computed from stored incidents; read-only."""
+    from app.knowledge.service import overview
+    return overview(db)
+
+
+@router.get("/knowledge/search")
+def knowledge_search(q: str = Query(min_length=1, max_length=200), limit: int = Query(default=20, ge=1, le=50),
+                     db: Session = Depends(get_db)):
+    """Keyword search over past incidents (titles, causes, diagnoses, signals, actions, verification results) and
+    runbooks. Every hit lists the words it matched. Read-only."""
+    from app.knowledge.service import search
+    return search(db, q, limit)
+
+
+@router.get("/knowledge/similar/{incident_id}")
+def knowledge_similar(incident_id: int, limit: int = Query(default=5, ge=1, le=10), db: Session = Depends(get_db)):
+    """The most similar other incidents (score 0-100 with its factors), what was verified for them, the runbook for
+    this incident's category, and suggested actions, each re-checked against current conditions and recovery
+    policy. Suggestions never start or approve anything."""
+    from app.knowledge.service import similar_view
+    return similar_view(db, _incident_or_404(db, incident_id), limit)
+
+
+@router.get("/knowledge/runbooks")
+def knowledge_runbooks():
+    from app.knowledge.runbooks import RUNBOOK_VERSION, all_runbooks
+    return {"version": RUNBOOK_VERSION, "runbooks": all_runbooks()}
+
+
+@router.get("/knowledge/runbooks/{category}")
+def knowledge_runbook(category: str = Path(max_length=40)):
+    from app.knowledge.runbooks import runbook
+    rb = runbook(category)
+    if rb is None:
+        raise HTTPException(404, "no runbook for that category")
+    return rb

@@ -63,6 +63,12 @@ def plan(question: str) -> list[tuple[str, dict[str, Any]]]:
     if re.search(r"predict|forecast|at risk|risk|early warning|going to (fail|break|crash)|will .*(fail|break|crash)"
                  r"|run out|trend", q):
         add("get_predicted_risks", window=15)
+    if re.search(r"similar|seen (this|it|that) before|happened before|before\?|last time|runbook|procedure|playbook"
+                 r"|what (worked|fixed)|worked before|fixed (it|this|that) before|knowledge|past (fix|solution)", q):
+        if m:
+            add("get_similar_incidents", incident_id=int(m.group(1) or m.group(2)))
+        else:
+            add("search_knowledge", query=question[:200])
     if re.search(r"\blogs?\b|exception|stack ?trace|traceback", q):
         add("get_recent_logs", limit=25)
     if re.search(r"cpu|memory|latency|slow|error rate|metric|trend|spike|p95|throughput|load", q):
@@ -208,9 +214,50 @@ def _predictions(d: dict, ref: str) -> list[str]:
     return out
 
 
+def _knowledge_search(d: dict, ref: str) -> list[str]:
+    if not d["incidents"] and not d["runbooks"]:
+        return [f"No past incident or runbook matches \"{d['query']}\" ({d['searched']} incidents searched) [{ref}]."]
+    out = [f"{d['matches']} past incident(s) match [{ref}]:"] if d["incidents"] else []
+    for h in d["incidents"][:5]:
+        tried = "; ".join(h["actions"]) or "no recovery action ran"
+        out.append(f"- {h['code']} ({h['category'] or 'not diagnosed'}): {h['title']}. {h['outcome']}. {tried} [{ref}]")
+    if d["runbooks"]:
+        out.append(f"Runbooks: {', '.join(rb['title'] for rb in d['runbooks'])} [{ref}].")
+    out.append(f"{d['note']} [{ref}]")
+    return out
+
+
+def _knowledge_patterns(d: dict, ref: str) -> list[str]:
+    if not d["patterns"]:
+        return [f"There is no incident history yet [{ref}]."]
+    out = [f"{d['verified_recoveries']} of {d['incidents']} past incidents ended in a verified recovery [{ref}]. "
+           "What has worked, per kind of failure:"]
+    for p in d["patterns"]:
+        out.append(f"- {p['category']} ({p['count']}, latest {p['last']}): "
+                   + ("; ".join(p["actions"]) or "no recovery action ran") + f" [{ref}]")
+    out.append(f"{d['note']} Ask about one incident (for example \"What worked for incidents like INC-0003?\") to "
+               f"see suggestions checked against current conditions [{ref}].")
+    return out
+
+
+def _knowledge_similar(d: dict, ref: str) -> list[str]:
+    out = [f"{d['caveat']} [{ref}]"]
+    if d["similar"]:
+        out.append(f"Most similar to {d['incident']} [{ref}]:")
+        out += [f"- {s['code']} ({s['score']}/100, {s['level']}): {s['outcome']} [{ref}]" for s in d["similar"][:4]]
+    else:
+        out.append(f"No earlier incident is similar enough to {d['incident']} [{ref}].")
+    for g in d["suggestions"][:4]:
+        problems = [c for c in g["checks"] if c.startswith(("fail", "warn"))]
+        out.append(f"- {g['action']}: **{g['state_label']}**. {g['evidence']}"
+                   + (f" {problems[0].split(': ', 2)[-1]}" if problems else "") + f" [{ref}]")
+    return out
+
+
 WRITERS = {"status": _status, "incidents": _incidents, "incident": _incident, "logs": _logs, "metrics": _metrics,
            "operations": _operations, "impact": _impact, "component": _component,
-           "priority": _priority, "predictions": _predictions}
+           "priority": _priority, "predictions": _predictions,
+           "knowledge_search": _knowledge_search, "knowledge_patterns": _knowledge_patterns, "knowledge_similar": _knowledge_similar}
 
 
 def compose(question: str, items: list[dict], errors: list[str]) -> str:

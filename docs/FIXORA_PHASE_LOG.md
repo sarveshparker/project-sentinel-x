@@ -438,3 +438,89 @@ Raw samples are still deleted after 120 min as before.
 - A running agent must be restarted to accept `gradual_leak` (done on your local stack).
 
 **Next**: Phase 9, Knowledge.
+
+## Phase 9: Knowledge (what Sentinel learned from past incidents)
+
+**What it does**: `/knowledge` turns the incidents Sentinel already stored into something you can use:
+- **Search** past incidents and runbooks by keywords (for example "payments config" or "INC-0005"). Each result shows
+  the words it matched.
+- **Similar incidents**: pick an incident and see the most similar other ones, with a 0–100 score and why.
+- **Suggested actions, checked now**: what was verified to work on similar incidents, plus the runbook for this kind
+  of failure. Each suggestion is re-checked against today's conditions and gets a state: *can be proposed for
+  approval*, *possible, with cautions*, *not usable now*, *manual step* or *incident already resolved*, with the
+  reason for every check.
+- **Failure patterns**: per kind of failure, how often it happened (and if it repeats), typical signals, which actions
+  ran and how often verification passed or failed, and the median time to a verified recovery.
+- **Runbooks**: one procedure per failure category.
+
+Every incident page has a new **Seen before** panel with the top similar incidents and suggestions. The AI
+investigation now gets the most similar *earlier* incidents as evidence, and the Copilot can answer "has this happened
+before, and what fixed it?".
+
+**Safety rules built in**
+- Only a recovery whose **verification passed** counts as a success. An action that ran but was not verified does not
+  count, and a job that never ran is ignored (tests check both).
+- An old fix is never assumed safe. Each suggestion is re-checked against: the allowlist, whether the incident is
+  waiting for a decision, whether the *current* diagnosis proposes the action (the approval API refuses anything else),
+  the rollback target for a release rollback, earlier failed attempts on this incident, the failure category and
+  release of the past successes, and whether the agent is connected.
+- Knowledge only reads. It has no endpoint or Copilot tool that approves, starts or runs anything; "can be proposed
+  for approval" still needs an operator's approval in the Recovery Centre.
+- Runbooks contain no shell commands or container names (a test enforces it) and name only allowlisted actions.
+- Text from past incidents is passed to the Copilot as untrusted data, like logs.
+
+**Method** (`backend/app/knowledge/service.py`, deterministic)
+- Search: keyword match with field weights (title and category count more than summaries) and rarer words counting
+  more; common question words ("what", "fixed", "before") are ignored.
+- Similarity, 100 points: same failure category 40, shared anomaly signals 30, same service 10, shared words in title,
+  cause and summary 20 (the service name is left out). Strong ≥ 70, partial ≥ 45, shown from 25.
+
+**Files created**
+- `backend/app/knowledge/__init__.py`, `service.py`, `runbooks.py`
+- `backend/tests/test_knowledge.py` (17 tests)
+- `frontend/app/knowledge/layout.tsx`, `page.tsx`, `frontend/components/knowledge.tsx`, `KnowledgePanel.tsx`
+
+**Files modified**
+- `backend/app/ai/evidence.py`: past-incident evidence now picks the most similar earlier incidents (any service)
+  instead of the last five on the same service, and says what was verified
+- `backend/app/api/fixora.py`: the knowledge endpoints
+- `backend/app/copilot/tools.py`, `deterministic.py`, `claude.py`, `service.py`: read-only `search_knowledge` and
+  `get_similar_incidents` tools, routing, answers, prompt rule, suggestion
+- `frontend/components/IncidentWorkspace.tsx` (Seen before panel), `lib/types.ts`, `lib/api.ts`, `lib/nav.ts`,
+  `components/Shell.tsx`, `docs/API.md`, `backend/tests/test_copilot.py`
+
+**APIs added** (all public and read-only): `GET /api/knowledge`, `GET /api/knowledge/search?q=`,
+`GET /api/knowledge/similar/{id}`, `GET /api/knowledge/runbooks`, `GET /api/knowledge/runbooks/{category}`.
+
+**Database changes**: none. Knowledge is computed from the existing incidents, diagnoses, recovery operations and
+verifications; runbooks are a versioned file in the code (version `2026-12-06.1`).
+
+**Tests**
+- Backend: 176 passed, 1 skipped (Phase 8 ended at 159; +17). Two of the new tests were checked by breaking the rule
+  they guard (counting unverified attempts; skipping the "proposed by the diagnosis" check): both then fail.
+- Frontend: ESLint clean, TypeScript clean, production build succeeds (`/knowledge` prerendered).
+- Pages checked at 1440 px and 375 px (no horizontal overflow). The first version squeezed incident titles in the
+  narrow Seen before panel; fixed.
+- Your local stack: 9 incidents, 7 verified recoveries, 6 failure patterns; "payments config" finds INC-0005 first.
+- Isolated local stack (own database, throwaway keys, deleted afterwards), `memory_leak` injected twice:
+  1. INC-0001: nothing similar yet; restart suggested from the runbook only ("no verified success on a similar
+     incident"), approved, recovered and verified.
+  2. INC-0002: INC-0001 found as strongly similar (85/100); restart *can be proposed for approval*, with every check
+     passed (same kind of failure, same release, agent online). The investigation evidence cited INC-0001 as verified.
+  3. Policy cross-check: approving `rollback_config`, which the diagnosis did not propose, was refused by the API
+     (400), matching what Knowledge showed.
+  4. The Copilot answered "has INC-0002 happened before?" with the caveat, the similar incident and the checked
+     suggestion. After recovery both suggestions became *incident already resolved*.
+- The run showed the investigation scored INC-0001 at 31/100 but the page at 85/100. That is because the evidence is
+  collected before the new incident has a diagnosis; the evidence text now says the category was not compared yet.
+
+**Known limitations**
+- Keyword search, not meaning: "RAM" does not find "memory" unless the word appears. No embeddings were added.
+- Similarity weights are fixed choices, not learned.
+- With one monitored service, most incidents share the "same service" points.
+- Only the newest 500 incidents are searched (the page says how many are left out).
+- Runbooks change only through code review; there is no in-app editor.
+- On Render's free SQLite disk, the history Knowledge learns from is lost on redeploy until Postgres is added
+  (Phase 12).
+
+**Next**: Phase 10, Optimize.
