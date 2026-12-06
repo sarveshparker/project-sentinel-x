@@ -163,3 +163,13 @@ def deploy(body: DeployRequest, actor: str = Depends(require_operator)):
         _op, dep = _keep_denials(db, lambda: deployments.queue_deploy(db, body.version, body.note, "operator"))
         return {"deployment": deployments.serialize(db, dep), "agent_online": live.agent.online,
                 "note": "Demo control: the local agent deploys a release built into the demo application only"}
+
+
+# ================================================================ priority (phase 6)
+@router.get("/priority")
+def priority_queue(scope: str = Query(default="active", pattern="^(active|all)$"),
+                   limit: int = Query(default=20, ge=1, le=100), db: Session = Depends(get_db)):
+    """Incidents ranked by a reproducible priority score (0-100), each with its factor breakdown, reasons, affected
+    components, investigation order and recommended response. The weights are returned with the result."""
+    from app.priority.scoring import queue
+    return queue(db, scope, limit)

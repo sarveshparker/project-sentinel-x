@@ -454,3 +454,40 @@ export interface DeploymentsOverview {
   check: { before_window_s: number; settle_s: number; after_window_s: number; min_samples: number; rules: DeployRule[] };
   deployments: Deployment[];
 }
+
+// ---------------------------------------------------------------- priority (FIXORA phase 6)
+export type PriorityClass = "P1" | "P2" | "P3" | "P4";
+
+export interface PriorityFactor {
+  key: "severity" | "affected" | "criticality" | "customer" | "urgency" | "complexity";
+  label: string;
+  points: number;
+  max: number;
+  reason: string;
+}
+
+export interface PriorityRow {
+  rank: number;
+  incident: { id: number; code: string; title: string; service: string; severity: string; status: string; detected_at: string };
+  score: number;
+  class: PriorityClass;
+  class_label: string;
+  factors: PriorityFactor[];
+  reasons: string[];
+  affected_services: string[];
+  facts: { affected_source: string; minutes_open: number; recommended_action: string | null; [k: string]: unknown };
+  recommended_response: string;
+  investigation_order: {
+    steps: { id: string; label: string; status: string; role: "likely origin" | "symptom"; why: string }[];
+    note: string;
+  };
+}
+
+export interface PriorityQueue {
+  computed_at: string;
+  model: string;
+  scope: "active" | "all";
+  weights: { key: PriorityFactor["key"]; label: string; max: number; rule: string }[];
+  classes: { class: PriorityClass; min_score: number; label: string }[];
+  incidents: PriorityRow[];
+}

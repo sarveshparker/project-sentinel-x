@@ -55,6 +55,8 @@ def plan(question: str) -> list[tuple[str, dict[str, Any]]]:
             add("get_component", component=n.id)
     component_asked = any(c[0] == "get_component" for c in calls)
     # A what-if about one component is answered by that component; the current-state analysis only when asked for.
+    if re.search(r"priorit|urgent|triage|which incident|most important|rank", q):
+        add("get_incident_priority", scope="all" if re.search(r"all|history|past|resolved", q) else "active")
     if re.search(r"origin|root cause|first|currently|right now|cascade", q) or (
             not component_asked and re.search(r"impact|depend|blast|affect|break|downstream|upstream", q)):
         add("get_impact_analysis")
@@ -179,8 +181,21 @@ def _component(d: dict, ref: str) -> list[str]:
     return out
 
 
+def _priority(d: dict, ref: str) -> list[str]:
+    if not d["incidents"]:
+        return [f"No incidents to rank right now [{ref}]."]
+    out = []
+    for r in d["incidents"][:5]:
+        top = sorted(r["factors"], key=lambda f: -f["points"] / f["max"])[:2]
+        out.append(f"{r['rank']}. {r['code']} is **{r['class']}** (score {r['score']}/100, {r['status']}): "
+                   + "; ".join(f"{f['label'].lower()} {f['points']}/{f['max']} ({f['reason']})" for f in top)
+                   + f". {r['recommended_response']} [{ref}]")
+    return out
+
+
 WRITERS = {"status": _status, "incidents": _incidents, "incident": _incident, "logs": _logs, "metrics": _metrics,
-           "operations": _operations, "impact": _impact, "component": _component}
+           "operations": _operations, "impact": _impact, "component": _component,
+           "priority": _priority}
 
 
 def compose(question: str, items: list[dict], errors: list[str]) -> str:

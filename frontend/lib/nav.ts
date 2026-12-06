@@ -10,6 +10,7 @@ export const NAV = [
   { href: "/impact", label: "Impact", group: "advanced" },
   { href: "/copilot", label: "Copilot", group: "advanced" },
   { href: "/rollback", label: "Deployments", group: "advanced" },
+  { href: "/priority", label: "Priority", group: "advanced" },
   { href: "/settings", label: "Settings", group: "system" },
 ] as const;
 

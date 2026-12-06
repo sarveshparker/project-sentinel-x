@@ -5,6 +5,7 @@ import type {
   CopilotMessage,
   CopilotStatus,
   Deployment,
+  PriorityQueue,
   DeploymentsOverview,
   HistoryPoint,
   ImpactGraph,
@@ -98,6 +99,8 @@ export const api = {
   settings: () => request<SettingsInfo>("/api/settings"),
   impact: () => request<ImpactGraph>("/api/impact"),
   impactNode: (id: string) => request<ImpactNodeDetail>(`/api/impact/${encodeURIComponent(id)}`),
+  priority: (scope: "active" | "all" = "active", limit = 20) =>
+    request<PriorityQueue>(`/api/priority?scope=${scope}&limit=${limit}`),
   deployments: (limit = 20) => request<DeploymentsOverview>(`/api/deployments?limit=${limit}`),
   copilotStatus: () => request<CopilotStatus>("/api/copilot/status"),
   copilotConversation: (id: string) =>

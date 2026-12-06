@@ -211,4 +211,80 @@ field inside their existing JSON column. No existing table or row is changed.
 - The rollback target is the release before the latest recorded deploy; releases that were running before Phase 5
   have no recorded deploy, so they have no rollback target (shown as "—" with the reason).
 
-**Next**: Phase 6, priority (incident ranking from severity, blast radius and customer impact).
+**Next**: Phase 6, Priority.
+
+## Phase 6: Priority (which incident first, and why)
+
+**What it does.** A new page, `/priority` (Advanced intelligence), ranks incidents by a priority score from 0 to 100.
+For each one it shows the score, a class (P1 respond now · P2 respond soon · P3 normal hours · P4 low), the points
+behind every factor with the reason, the affected components, an investigation order and a recommended response. A
+second tab scores recent incidents of every status.
+
+**The score (fixed weights, published with every result).**
+
+| Factor | Max | How |
+|---|---|---|
+| Severity | 25 | critical 25 · high 18 · medium 10 · low 4 |
+| Affected components | 15 | 3 per affected component of the service: live health while the incident is active, otherwise the components named in its diagnosis |
+| Service criticality | 15 | from the dependency map: critical 15 · high 11 · medium 7 · low 3 |
+| Customer impact | 20 | customer-facing only: down 20 · error rate 6 + 14 × min(1, rate / 35%) · slow 10 · degraded 8 · resource pressure without a customer-visible symptom 4 |
+| Operational urgency | 15 | recovery failed 15 · awaiting approval 12 · open/investigating 10 · rejected 8 · recovery running 4 · resolved 0; +1 per 5 minutes unresolved (max +3) |
+| Recovery complexity | 10 | not diagnosed 5 · allowlisted action 2 · monitor only 1 · manual investigation 8; +2 per failed attempt; +1 if confidence < 50% |
+
+Classes: P1 ≥ 70, P2 ≥ 50, P3 ≥ 30, P4 below. Ties go to the higher severity, then the older incident. A fact that is
+not recorded scores 0 and says so; for example, a service missing from the dependency map gets no criticality or
+customer points rather than a guess.
+
+**Reproducible.** `score()` is a pure function. The API returns the `facts` it used, and a test recomputes the score
+from them and gets the same result.
+
+**Investigation order** comes from the Impact analysis (Phase 3): likely origins first (unhealthy while nothing they
+depend on is), then symptoms. **Recommended response** follows from the incident's state and diagnosis, and only ever
+points to the approval workflow ("…approve 'Restart the demo application container' in the Recovery Centre. Nothing
+runs without that approval.").
+
+**Copilot.** A new read-only tool, `get_incident_priority`, lets the Copilot explain the ranking. Its system prompt says
+scores are computed by the backend and must never be changed, invented or used to override approval. "Which incident
+should we handle first, and why?" is now a suggested question.
+
+**Files created**
+- `backend/app/priority/__init__.py`, `scoring.py`
+- `backend/tests/test_priority.py` (8 tests)
+- `frontend/app/priority/layout.tsx`, `page.tsx`
+
+**Files modified**
+- `backend/app/api/fixora.py` (`GET /api/priority`), `copilot/tools.py` (new tool), `copilot/deterministic.py`
+  (routing and answer), `copilot/claude.py` (prompt rule), `copilot/service.py` (suggested question)
+- `backend/tests/test_copilot.py`: the pinned list of read-only tools now includes `get_incident_priority` (the test still
+  requires every tool to be read-only and strict)
+- `frontend/lib/types.ts`, `lib/api.ts`, `lib/nav.ts`, `components/Shell.tsx`
+- `docs/API.md`
+
+**APIs added**: `GET /api/priority`. (The plan said `/api/incidents/priority`; that path would collide with
+`/api/incidents/{id}`, which only accepts numbers and would answer 422.)
+
+**Database changes**: none. Scores are computed on request, not stored.
+
+**Tests**
+- Backend: 133 passed, 1 skipped (Phase 5 ended at 125; +8), run twice.
+- Frontend: ESLint clean, TypeScript clean, production build succeeds (`/priority` prerendered).
+- Your local stack: `GET /api/priority?scope=all` scored your 5 most recent real incidents (for example INC-0007,
+  recovered, 67 P2: critical, customer-facing, service unavailable). No incident was active, so the active queue was
+  empty.
+- Live incident (the isolated local stack again: own database, throwaway keys deleted afterwards, rule-based
+  diagnosis): one `error_storm` injection produced INC-0001 scored **82, P1**: severity 25, affected 9 (checkout,
+  payments provider, storefront, from live component health), criticality 15, customer 19 (33% of requests failed),
+  urgency 12 (awaiting approval), complexity 2 (restart recommended). Investigation order: Payments provider (likely
+  origin), then Checkout and the storefront (symptoms). The Copilot's answer cited the same numbers, and no operation
+  other than the injection existed afterwards.
+- Page checked at 1440 px and 375 px (no overflow), tab switch, no new console errors.
+
+**Known limitations**
+- One monitored service means at most one active incident at a time (new signals are correlated into it), so the
+  active queue usually has one entry. The ranking itself handles any number and is tested with several.
+- The weights are a documented judgment, not learned from data. Changing them means changing `scoring.py` and its tests.
+- Urgency grows with time open, so an active incident's score can rise by up to 3 points while you watch;
+  `computed_at` is returned with every result.
+- Affected components for resolved incidents come from the diagnosis, which usually names only the service itself.
+
+**Next**: Phase 7, Replay (an incident's recorded timeline from normal state to final status).

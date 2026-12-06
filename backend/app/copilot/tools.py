@@ -210,6 +210,21 @@ def component_detail(db: Session, args: dict) -> list[Found]:
     }, untrusted=True)]
 
 
+def priority(db: Session, args: dict) -> list[Found]:
+    from app.priority.scoring import queue
+
+    q = queue(db, _enum(args, "scope", ("active", "all")), 8)
+    return [Found("priority", "Incident priority queue", "/priority", {
+        "model": q["model"], "weights": q["weights"], "classes": q["classes"],
+        "incidents": [{"rank": r["rank"], "code": r["incident"]["code"], "title": r["incident"]["title"],
+                       "status": r["incident"]["status"], "score": r["score"], "class": r["class"],
+                       "factors": [{k: f[k] for k in ("label", "points", "max", "reason")} for f in r["factors"]],
+                       "affected": r["affected_services"], "recommended_response": r["recommended_response"],
+                       "investigation_order": [s["label"] + f" ({s['role']})" for s in r["investigation_order"]["steps"]]}
+                      for r in q["incidents"]],
+    })]
+
+
 TOOLS: dict[str, Tool] = {t.name: t for t in (
     Tool("get_system_status", "Current overall health, the monitored service's latest metrics and status, agent "
          "connection, incident counts and detection thresholds.", {}, system_status),
@@ -232,6 +247,11 @@ TOOLS: dict[str, Tool] = {t.name: t for t in (
          "would fail if it went down.", {
         "component": {"type": "string", "enum": [n.id for n in NODES], "description": "Component id."}},
          component_detail, ["component"]),
+    Tool("get_incident_priority", "Incidents ranked by Sentinel's reproducible priority score (0-100): the factor "
+         "breakdown and reasons, affected components, investigation order and recommended response. Scores are "
+         "computed by the backend; explain them, never change them.", {
+        "scope": {"type": "string", "enum": ["active", "all"], "description": "Active incidents or recent ones."}},
+         priority, ["scope"]),
 )}
 
 

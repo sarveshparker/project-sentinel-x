@@ -33,7 +33,7 @@ ACTION_CLAIM_RE = re.compile(
 
 SUGGESTIONS = [
     "What is happening right now?",
-    "Which incidents are active?",
+    "Which incident should we handle first, and why?",
     "Why did the latest incident happen?",
     "What breaks if the payments provider goes down?",
     "Show recent errors in the logs",
